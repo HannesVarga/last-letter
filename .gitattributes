@@ -1,0 +1,3 @@
+* text=auto eol=lf
+data/packs/*.json linguist-generated
+client/public/flags/*.svg linguist-vendored

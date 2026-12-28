@@ -1,0 +1,108 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { io, type Socket } from 'socket.io-client'
+import type { Action, Reply } from '../../../shared/engine.ts'
+import type { Category } from '../../../shared/pack.ts'
+import type { ClientEvents, JoinReply, RoomView, ServerEvents, Ticket } from '../../../shared/protocol.ts'
+
+const TICKET = 'last-letter:ticket'
+
+function readTicket(): Ticket | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(TICKET) ?? 'null')
+  } catch {
+    return null
+  }
+}
+function writeTicket(ticket: Ticket | null) {
+  try {
+    if (ticket) sessionStorage.setItem(TICKET, JSON.stringify(ticket))
+    else sessionStorage.removeItem(TICKET)
+  } catch {
+    // Without storage the seat cannot be reclaimed after a refresh.
+  }
+}
+
+const OFFLINE = { ok: false as const, error: 'Can’t reach the game server. Check your connection and try again.' }
+
+/** Online play: the server runs the game and this only shows it. */
+export function useOnline() {
+  const socket = useRef<Socket<ServerEvents, ClientEvents> | null>(null)
+  const [room, setRoom] = useState<{ view: RoomView; at: number } | null>(null)
+  const [lost, setLost] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [resuming, setResuming] = useState(() => readTicket() !== null)
+
+  const forget = useCallback((why: string | null) => {
+    writeTicket(null)
+    setRoom(null)
+    setLost(false)
+    setResuming(false)
+    setMessage(why)
+  }, [])
+
+  const connect = useCallback(() => {
+    if (socket.current) return socket.current
+    const s: Socket<ServerEvents, ClientEvents> = io({ transports: ['websocket', 'polling'], reconnectionDelayMax: 3_000 })
+    socket.current = s
+    s.on('room', (view) => {
+      setRoom({ view, at: performance.now() })
+      setLost(false)
+      setResuming(false)
+    })
+    s.on('closed', (reason) => {
+      forget(reason)
+      s.disconnect()
+      socket.current = null
+    })
+    s.on('connect', () => {
+      const ticket = readTicket()
+      if (ticket) s.emit('resume', ticket, (r) => { if (!r.ok) forget(r.error) })
+    })
+    s.on('disconnect', () => { if (readTicket()) setLost(true) })
+    s.on('connect_error', () => setResuming(false))
+    return s
+  }, [forget])
+
+  // Pick up a running game after a refresh.
+  useEffect(() => { if (readTicket()) connect() }, [connect])
+  useEffect(() => () => { socket.current?.disconnect(); socket.current = null }, [])
+
+  const enter = useCallback(async (ask: (s: Socket<ServerEvents, ClientEvents>) => Promise<JoinReply>): Promise<Reply> => {
+    setMessage(null)
+    writeTicket(null)
+    const s = connect()
+    try {
+      const reply = await ask(s)
+      if (reply.ok) writeTicket(reply.ticket)
+      return reply.ok ? { ok: true } : reply
+    } catch {
+      return OFFLINE
+    }
+  }, [connect])
+
+  const create = useCallback((name: string) => enter((s) => s.timeout(8_000).emitWithAck('create', name)), [enter])
+  const join = useCallback((code: string, name: string) => enter((s) => s.timeout(8_000).emitWithAck('join', code, name)), [enter])
+
+  const ask = useCallback(async (run: (s: Socket<ServerEvents, ClientEvents>) => Promise<Reply>): Promise<Reply> => {
+    const s = socket.current
+    if (!s?.connected) return OFFLINE
+    return run(s).catch(() => OFFLINE)
+  }, [])
+  const act = useCallback((action: Action) => ask((s) => s.timeout(5_000).emitWithAck('act', action)), [ask])
+  const start = useCallback(() => ask((s) => s.timeout(15_000).emitWithAck('start')), [ask])
+  const lobby = useCallback(() => ask((s) => s.timeout(5_000).emitWithAck('lobby')), [ask])
+  const setCategory = useCallback((c: Category) => ask((s) => s.timeout(5_000).emitWithAck('category', c)), [ask])
+
+  const leave = useCallback(() => {
+    socket.current?.emit('leave')
+    // Give the message a moment to go out before closing the connection.
+    const s = socket.current
+    socket.current = null
+    setTimeout(() => s?.disconnect(), 200)
+    forget(null)
+  }, [forget])
+
+  return { room, lost, message, resuming, create, join, start, act, lobby, setCategory, leave, clearMessage: () => setMessage(null) }
+}
+
+export type Online = ReturnType<typeof useOnline>

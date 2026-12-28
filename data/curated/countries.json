@@ -1,0 +1,19 @@
+{
+  "codes": "AF AL DZ AD AO AG AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BT BO BA BW BR BN BG BF BI CV KH CM CA CF TD CL CN CO KM CG CD CR CI HR CU CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FJ FI FR GA GM GE DE GH GR GD GT GN GW GY HT HN HU IS IN ID IR IQ IE IL IT JM JP JO KZ KE KI KP KR KW KG LA LV LB LS LR LY LI LT LU MG MW MY MV ML MT MH MR MU MX FM MD MC MN ME MA MZ MM NA NR NP NL NZ NI NE NG MK NO OM PK PW PA PG PY PE PH PL PT QA RO RU RW KN LC VC WS SM ST SA SN RS SC SL SG SK SI SB SO ZA SS ES LK SD SR SE CH SY TJ TZ TH TL TG TO TT TN TR TM TV UG UA AE GB US UY UZ VU VE VN YE ZM ZW VA PS XK TW",
+  "items": { "NL": "Q55", "DK": "Q35" },
+  "names": {
+    "BS": "Bahamas", "GM": "Gambia", "CN": "China", "CZ": "Czech Republic", "CI": "Ivory Coast", "CV": "Cape Verde", "CD": "Democratic Republic of the Congo",
+    "CG": "Republic of the Congo", "TL": "East Timor", "US": "United States", "IE": "Ireland", "NL": "Netherlands", "DK": "Denmark",
+    "FM": "Micronesia", "MM": "Myanmar", "SZ": "Eswatini", "TR": "Turkey", "VA": "Vatican City", "PS": "Palestine", "MK": "North Macedonia",
+    "ST": "São Tomé and Príncipe", "KP": "North Korea", "KR": "South Korea", "GE": "Georgia"
+  },
+  "aliases": {
+    "US": ["USA", "United States of America", "America"], "GB": ["UK", "Great Britain", "Britain"], "AE": ["UAE", "Emirates"],
+    "CD": ["DR Congo", "DRC", "Congo-Kinshasa"], "CG": ["Congo", "Congo-Brazzaville"], "CF": ["CAR"], "NL": ["Holland", "The Netherlands"],
+    "CI": ["Côte d'Ivoire"], "MM": ["Burma"], "SZ": ["Swaziland"], "CZ": ["Czechia"], "CV": ["Cabo Verde"], "TL": ["Timor-Leste"],
+    "TR": ["Türkiye"], "MK": ["Macedonia"], "VA": ["Vatican", "Holy See"], "BA": ["Bosnia"], "TT": ["Trinidad"], "KN": ["St Kitts and Nevis"],
+    "LC": ["St Lucia"], "VC": ["St Vincent and the Grenadines", "Saint Vincent"], "ST": ["Sao Tome"], "AG": ["Antigua"], "IE": ["Eire", "Republic of Ireland"],
+    "BS": ["The Bahamas"], "GM": ["The Gambia"], "CN": ["People's Republic of China"], "RU": ["Russian Federation"], "KR": ["Republic of Korea"],
+    "PG": ["Papua"], "LK": ["Ceylon"], "WS": ["Western Samoa"], "PS": ["State of Palestine"], "FM": ["Federated States of Micronesia"], "PH": ["The Philippines"]
+  }
+}

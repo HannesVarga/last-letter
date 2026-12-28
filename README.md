@@ -1,0 +1,85 @@
+# Last Letter
+
+A word chain game for two. Name something from the category, and your answer has to start with the last letter of the one before:
+
+> Andrea Pirl**o** → **O**mar Reki**k** → **K**ant**é** → **E**rling Haalan**d** → **D**avid Beckham
+
+Play online with a room code, or pass one device back and forth. There are no accounts, no points and no rounds. The game ends when someone gives up or runs out of time.
+
+**Categories:** footballers, actors, movies & series, countries, capital cities, songs, music artists.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 22.18 or newer (24 recommended).
+
+```sh
+npm install
+npm run build
+npm start
+```
+
+Open <http://localhost:3000>. To play online with someone on the same Wi-Fi, they open your computer's address on port 3000.
+
+For development, `npm run dev` starts the server and a hot-reloading client on <http://localhost:5173>.
+
+| Command | What it does |
+|---|---|
+| `npm test` | Rules, data and real two-player socket tests |
+| `npm run typecheck` | TypeScript check |
+| `npm run data` | Rebuilds the answer database (see below) |
+
+## Put it online
+
+The repository has a `Dockerfile` that runs anywhere containers do, and a `render.yaml` for [Render](https://render.com): choose **New → Blueprint** and pick this repository.
+
+Two things to know:
+
+- **Run one instance.** Rooms live in the server's memory, so a second instance would not see them, and a restart ends running games.
+- **Give it 512 MB of memory.** With all seven categories loaded it uses about 400 MB.
+
+Settings are optional and listed in [.env.example](.env.example). The useful one is `TMDB_TOKEN`, a free key that gives better movie posters. It stays on the server.
+
+## Rules worth knowing
+
+- Capitals, accents, spaces and punctuation don't matter: `ngolo kante` becomes N'Golo Kanté. Digits don't count as letters, so CR7 ends on R.
+- One person is one answer. After Zlatan, Ibrahimović is taken. A title is also one answer in every language, and Home Alone blocks its numbered sequels.
+- Three wrong guesses in a turn start a 10-second timer. More guesses never reset it. It pauses only while the opponent reviews an answer.
+- If the database doesn't know an answer, the player backs it up with a fact and the opponent decides. One single-letter typo per player per game can be corrected the same way.
+- Each player can skip one turn and swap one letter.
+- Music artists need 50,000 monthly listeners on Spotify. Artists outside our ranking go to the opponent, with a link to check.
+- If no answers are left on a letter, the game picks a new one. Online, a review that is ignored for a minute counts as accepted, so nobody can stall.
+
+## How it works
+
+```
+shared/    Rules engine, text matching and answer lookup. Runs on both sides.
+server/    Express and Socket.IO: rooms, packs, artwork lookup, rate limits
+client/    React interface, sounds (synthesised, no audio files), offline support
+scripts/   Database builder
+data/      packs/ is generated, curated/ is edited by hand
+tests/
+```
+
+The rules live in one class, `Game` in [shared/engine.ts](shared/engine.ts). Online, the server owns it: browsers send actions such as "submit this text" and get back what they are allowed to see. The countdown is a deadline on the server's clock. In same-screen mode the same class runs in the browser, so it works offline once a category has been downloaded.
+
+Finished games are stored in the browser for seven days and never sent anywhere.
+
+## Answer database
+
+About 490,000 answers, built by `npm run data` into `data/packs/`:
+
+| Source | Used for | Terms |
+|---|---|---|
+| [Wikidata](https://www.wikidata.org), queried through [QLever](https://qlever.dev) | All names, aliases, translations, years, credits | CC0 |
+| [kworb.net](https://kworb.net/spotify/listeners.html) | Spotify monthly listeners for about 25,000 artists, down to roughly 500,000 listeners | Its FAQ invites reuse of the data |
+| [flag-icons](https://github.com/lipis/flag-icons) | Flags | MIT ([licence](client/public/flags/LICENSE.txt)) |
+
+Downloads are cached in `.cache/`. Add `-- --fresh` for new data, or name a category to rebuild only that one: `npm run data -- songs`. QLever allows a limited amount of query time per hour. The builder waits out short pauses. If it has to give up, run the same command again later and it continues where it stopped.
+
+To add a nickname or fix a country name, edit the files in `data/curated/` and rebuild.
+
+Pictures are not stored. The server looks up an address the first time an answer is played and remembers it, trying Wikimedia Commons, TMDB, TVmaze, Deezer, Apple Music and Wikipedia depending on the category. If there is no picture, the game draws a card.
+
+**Before you run this commercially:** movie posters and cover art belong to their owners. Without a TMDB key, film posters come from Wikipedia, where they are used under fair use. Set `WIKIPEDIA_POSTERS=off` to leave them out. Deezer, Apple and TMDB have their own terms for commercial use.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.

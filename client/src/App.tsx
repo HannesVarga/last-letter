@@ -1,0 +1,120 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Category } from '../../shared/pack.ts'
+import { cleanCode } from '../../shared/protocol.ts'
+import { record } from './lib/history.ts'
+import type { Session } from './lib/session.ts'
+import { isMuted, setMuted, sound } from './lib/sound.ts'
+import { loadTheme, saveTheme } from './lib/store.ts'
+import { useLocalGame } from './lib/useLocalGame.ts'
+import { useOnline } from './lib/useOnline.ts'
+import { GameOver } from './screens/GameOver.tsx'
+import { GameScreen } from './screens/GameScreen.tsx'
+import { Home } from './screens/Home.tsx'
+import { HistoryPopup, HowToPlay } from './screens/Info.tsx'
+import { LocalSetup } from './screens/LocalSetup.tsx'
+import { Lobby, OnlineEntry } from './screens/OnlineSetup.tsx'
+import { Logo } from './ui/bits.tsx'
+import { Confirm } from './ui/Dialog.tsx'
+import { Exit, Help, Moon, SoundOff, SoundOn, Sun } from './ui/Icons.tsx'
+
+/** Sounds and history follow the game itself, wherever it runs. */
+function useGameEvents(session: Session | null) {
+  const before = useRef<{ id: string; answers: number; over: boolean } | null>(null)
+  const view = session?.view
+  const you = session?.you ?? null
+  useEffect(() => {
+    if (!view) return void (before.current = null)
+    const now = { id: view.id, answers: view.chain.length, over: view.phase === 'over' }
+    const last = before.current
+    before.current = now
+    if (now.over) record(view)
+    if (last?.id !== now.id) return
+    if (now.over && !last.over) sound(you === null || view.result!.winner === you ? 'win' : 'lose')
+    else if (now.answers > last.answers) sound('pop')
+  }, [view, you])
+}
+
+export function App() {
+  const [invite, setInvite] = useState(() => cleanCode(new URLSearchParams(location.search).get('room')))
+  const [screen, setScreen] = useState<'home' | 'local' | 'online'>(() => (invite ? 'online' : 'home'))
+  const [popup, setPopup] = useState<'help' | 'history' | 'leave' | null>(null)
+  const [theme, setTheme] = useState(loadTheme)
+  const [quiet, setQuiet] = useState(isMuted)
+  const local = useLocalGame()
+  const online = useOnline()
+
+  const room = online.room?.view ?? null
+  const remote: Session | null = room?.game && online.room ? { view: room.game, at: online.room.at, you: room.you, act: online.act } : null
+  const session = room ? remote : local.session
+  const active = !!session && session.view.phase !== 'over'
+  useGameEvents(session)
+
+  // The room code only matters for the first visit through an invite link.
+  useEffect(() => { if (location.search) history.replaceState(null, '', location.pathname) }, [])
+
+  // One soft click for every button, wherever it is.
+  useEffect(() => {
+    const click = (e: MouseEvent) => { if ((e.target as Element).closest?.('button:not(:disabled), .category, .choice label')) sound('click') }
+    document.addEventListener('click', click)
+    return () => document.removeEventListener('click', click)
+  }, [])
+
+  // Same-screen games live in this tab, so warn before closing it.
+  const localActive = active && !room
+  useEffect(() => {
+    if (!localActive) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    addEventListener('beforeunload', warn)
+    return () => removeEventListener('beforeunload', warn)
+  }, [localActive])
+
+  // Every new screen starts at the top.
+  const place = room ? (session ? `${session.view.id}${active}` : 'lobby') : session ? `${session.view.id}${active}` : screen
+  // scrollTo returns a promise in newer browsers, which an effect must not return.
+  useEffect(() => { void scrollTo(0, 0) }, [place])
+
+  const goHome = useCallback(() => {
+    if (room) online.leave()
+    local.stop()
+    setInvite('')
+    setPopup(null)
+    setScreen('home')
+  }, [room, online.leave, local.stop])
+  const askHome = () => (active ? setPopup('leave') : goHome())
+
+  const startLocal = useCallback((category: Category, names: [string, string]) => local.start(category, names), [local.start])
+
+  let content
+  if (online.resuming && !room) content = <main className="setup"><h1>Getting you back in…</h1></main>
+  else if (session) {
+    const away = room ? (room.connected[0] ? (room.connected[1] ? null : 1) : 0) : null
+    content = active
+      ? <GameScreen key={session.view.id} session={session} lost={!!room && online.lost} away={away} />
+      : <GameOver session={session} onHistory={() => setPopup('history')} onHome={goHome} onNewGame={() => { if (room) void online.lobby(); else { local.stop(); setScreen('local') } }} />
+  } else if (room) content = <Lobby room={room} online={online} onLeave={goHome} />
+  else if (screen === 'local') content = <LocalSetup onBack={goHome} onStart={startLocal} />
+  else if (screen === 'online' || online.message) content = <OnlineEntry online={online} invite={invite} onBack={() => { online.clearMessage(); goHome() }} />
+  else content = <Home onOnline={() => setScreen('online')} onLocal={() => setScreen('local')} onHistory={() => setPopup('history')} />
+
+  return (
+    <>
+      <header className="top">
+        <Logo onClick={askHome} />
+        <nav aria-label="Game controls">
+          <button type="button" className="icon-button" aria-pressed={!quiet} aria-label={quiet ? 'Turn sound on' : 'Turn sound off'} title={quiet ? 'Sound is off' : 'Sound is on'} onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>{quiet ? <SoundOff /> : <SoundOn />}</button>
+          <button type="button" className="icon-button" aria-label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'} onClick={() => { const next = theme === 'dark' ? 'light' : 'dark'; saveTheme(next); setTheme(next) }}>{theme === 'dark' ? <Sun /> : <Moon />}</button>
+          <button type="button" className="icon-button" aria-label="How to play" title="How to play" onClick={() => setPopup('help')}><Help /></button>
+          {active && <button type="button" className="icon-button leave" aria-label="Leave game" title="Leave game" onClick={askHome}><Exit /><span>Leave game</span></button>}
+        </nav>
+      </header>
+      {content}
+      {popup === 'help' && <HowToPlay onClose={() => setPopup(null)} />}
+      {popup === 'history' && <HistoryPopup onClose={() => setPopup(null)} />}
+      {popup === 'leave' && active && (
+        <Confirm title="Leave this game?" yes="Leave game" no="Keep playing" onNo={() => setPopup(null)} onYes={goHome}>
+          It ends without a winner and won’t be saved in your history.
+        </Confirm>
+      )}
+    </>
+  )
+}

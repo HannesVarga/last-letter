@@ -1,0 +1,55 @@
+import type { ReactNode, SVGProps } from 'react'
+import type { Category } from '../../../shared/pack.ts'
+
+/** One drawing style for every icon: 24px grid, chunky round strokes. */
+function icon(children: ReactNode) {
+  return function Icon({ size = 24, ...props }: { size?: number } & SVGProps<SVGSVGElement>) {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+        {children}
+      </svg>
+    )
+  }
+}
+
+export const Globe = icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3.800 6 3.800 9s-.8 6-3.800 9c-3-3-3.800-6-3.800-9S9 6 12 3Z" /></>)
+export const Monitor = icon(<><rect x="3" y="4" width="18" height="12" rx="2.500" /><path d="M12 16v4M8 20h8" /></>)
+export const Arrow = icon(<path d="M4 12h15M13 6l6 6-6 6" />)
+export const Back = icon(<path d="M20 12H5M11 6l-6 6 6 6" />)
+export const SoundOn = icon(<><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500H4Z" /><path d="M15.500 9.200a4 4 0 0 1 0 5.600M18.300 6.500a8 8 0 0 1 0 11" /></>)
+export const SoundOff = icon(<><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500H4Z" /><path d="m16 9.500 5 5M21 9.500l-5 5" /></>)
+export const Sun = icon(<><circle cx="12" cy="12" r="4" /><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400" /></>)
+export const Moon = icon(<path d="M20 14.200A8.300 8.300 0 0 1 9.800 4 8.300 8.300 0 1 0 20 14.200Z" />)
+export const Help = icon(<><path d="M8.500 8.800a3.600 3.600 0 1 1 5.300 3.200c-1.100.6-1.800 1.300-1.800 2.600" /><path d="M12 18.800v.1" strokeWidth={3.200} /></>)
+export const Exit = icon(<><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" /><path d="M10 12h10M16 8l4 4-4 4" /></>)
+export const Clock = icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.500 2" /></>)
+export const Copy = icon(<><rect x="9" y="9" width="11" height="11" rx="2.500" /><path d="M5.500 15H5a1.500 1.500 0 0 1-1.500-1.500V5A1.500 1.500 0 0 1 5 3.500h8.500A1.500 1.500 0 0 1 15 5v.5" /></>)
+export const Check = icon(<path d="m5 12.500 4.500 4.500L19 7.500" />)
+export const Cross = icon(<path d="M6 6l12 12M18 6 6 18" />)
+export const Skip = icon(<path d="M5 6l8 6-8 6V6ZM18 6v12" />)
+export const Dice = icon(<><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8.800 8.800v.1M15.200 15.200v.1M12 12v.1M15.200 8.800v.1M8.800 15.200v.1" strokeWidth={2.800} /></>)
+export const Flag = icon(<path d="M5 21V4h13l-3 4.500L18 13H5" />)
+export const Shield = icon(<><path d="M12 3 4.500 6v5.500c0 4.500 3 7.800 7.500 9.500 4.500-1.700 7.500-5 7.500-9.500V6L12 3Z" /><path d="m9 12 2.200 2.200L15.200 10" /></>)
+export const Download = icon(<path d="M12 4v11M7 10.500l5 5 5-5M5 20h14" />)
+export const Link = icon(<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700L12 17" />)
+
+const Ball = icon(<><circle cx="12" cy="12" r="9" /><path d="m12 7.500 4 3-1.500 4.700h-5L8 10.500l4-3ZM12 3v4.500M20.500 9.500 16 10.500M17.300 19.200l-2.800-4M6.700 19.200l2.800-4M3.500 9.500l4.500 1" /></>)
+const Masks = icon(<><path d="M4 5c3 1.300 7 1.300 10 0v6.500a5 5 0 0 1-10 0V5Z" /><path d="M7 9.200v.1M11 9.200v.1" strokeWidth={2.800} /><path d="M7.200 12.300c1 .9 2.600.9 3.600 0M17 8.300c1.200 0 2.200-.2 3.200-.6v6.500a5 5 0 0 1-8.200 3.900" /></>)
+const Film = icon(<><path d="M4 9.500h16V19a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19V9.500ZM4 9.500 3.300 6.400 18.700 3l.7 3.100L4 9.500Z" /><path d="m8 5.500 2.500 2.700M13 4.400l2.500 2.700" /></>)
+const Pin = icon(<><path d="M12 21c4.500-4.700 7-8 7-11.200A7 7 0 0 0 5 9.800C5 13 7.500 16.300 12 21Z" /><circle cx="12" cy="9.800" r="2.300" /></>)
+const Landmark = icon(<path d="M4 9.500 12 4l8 5.500H4ZM6.500 10v7M10.200 10v7M13.800 10v7M17.500 10v7M4 20h16" />)
+const Note = icon(<><circle cx="7" cy="17.500" r="2.800" /><circle cx="17" cy="15.500" r="2.800" /><path d="M9.800 17.500V6.500l10-2v11" /></>)
+const Mic = icon(<><rect x="8.800" y="3" width="6.400" height="11" rx="3.200" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3M8.500 21h7" /></>)
+
+export const CATEGORY_ICONS: Record<Category, ReturnType<typeof icon>> = {
+  footballers: Ball, actors: Masks, movies: Film, countries: Pin, capitals: Landmark, songs: Note, artists: Mic,
+}
+
+/** The four-pointed sparkle used as decoration. */
+export function Sparkle({ className = '' }: { className?: string }) {
+  return (
+    <svg className={`sparkle ${className}`} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 1.500c1.200 6.300 3.200 8.700 10.500 10.500C15.200 13.800 13.200 16.200 12 22.500 10.800 16.200 8.800 13.800 1.500 12 8.800 10.200 10.800 7.800 12 1.500Z" />
+    </svg>
+  )
+}

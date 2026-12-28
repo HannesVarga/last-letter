@@ -1,0 +1,12 @@
+# One-click setup on Render: New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: last-letter
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    # Rooms live in memory, so run exactly one instance.
+    numInstances: 1
+    envVars:
+      - key: TMDB_TOKEN
+        sync: false
