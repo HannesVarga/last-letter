@@ -363,6 +363,8 @@ async function countryItems() {
 }
 
 await mkdir('data/packs', { recursive: true })
+// The next `npm run build` prepares these again from the new packs.
+await rm('data/ready', { recursive: true, force: true })
 const failures: string[] = []
 await Promise.all(
   (wanted.length ? wanted : CATEGORIES).map(async (category) => {

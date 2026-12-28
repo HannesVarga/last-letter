@@ -1,4 +1,4 @@
-import { createServer, type Server as HttpServer } from 'node:http'
+import { createServer, type IncomingHttpHeaders, type Server as HttpServer } from 'node:http'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import compression from 'compression'
@@ -16,13 +16,21 @@ interface SocketData {
   code?: string
 }
 
+/**
+ * The visitor's address, for rate limits. Render puts Cloudflare in front, which
+ * sets its own header; other hosts append to X-Forwarded-For. Neither is trusted
+ * for anything else.
+ */
+function visitor(headers: IncomingHttpHeaders, direct: string): string {
+  const cloudflare = process.env.RENDER ? headers['cf-connecting-ip'] : undefined
+  return String(cloudflare ?? '') || String(headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim() || direct
+}
+
 const isCategory = (value: unknown): value is Category => CATEGORIES.includes(value as Category)
 
 export function createApp(options: { reconnectMs?: number } = {}): HttpServer {
   const app = express()
   app.disable('x-powered-by')
-  // Behind one proxy (Render, Fly, nginx), so req.ip is the visitor's address.
-  app.set('trust proxy', 1)
 
   const lookups = new Limiter(60, 4)
   const messages = new Limiter(40, 8)
@@ -49,9 +57,9 @@ export function createApp(options: { reconnectMs?: number } = {}): HttpServer {
   app.get('/api/packs/:category', async (req, res) => {
     const { category } = req.params
     if (!isCategory(category)) return void res.sendStatus(404)
-    const file = await packFile(category)
-    const encoding = req.acceptsEncodings('br', 'gzip')
+    const encoding = (['br', 'gzip'] as const).find((e) => req.acceptsEncodings(e))
     if (!encoding) return void res.sendStatus(406)
+    const file = await packFile(category, encoding)
     res.set({
       'Content-Type': 'application/json; charset=utf-8',
       'Content-Encoding': encoding,
@@ -59,13 +67,13 @@ export function createApp(options: { reconnectMs?: number } = {}): HttpServer {
       ETag: `"${file.hash}"`,
       'Cache-Control': req.query.v === file.hash ? 'public, max-age=31536000, immutable' : 'no-cache',
     })
-    res.end(encoding === 'br' ? file.brotli : file.gzip)
+    res.end(file.body)
   })
 
   app.get('/api/art/:category/:id', async (req, res) => {
     const { category, id } = req.params
     if (!isCategory(category)) return void res.sendStatus(404)
-    if (!lookups.allow(req.ip ?? '')) return void res.sendStatus(429)
+    if (!lookups.allow(visitor(req.headers, req.socket.remoteAddress ?? ''))) return void res.sendStatus(429)
     const answer = (await loadBook(category)).get(id)
     if (!answer) return void res.sendStatus(404)
     const art = await artwork(category, answer)
@@ -107,8 +115,7 @@ export function createApp(options: { reconnectMs?: number } = {}): HttpServer {
   http.on('close', () => clearInterval(sweeper))
 
   io.on('connection', (socket) => {
-    const forwarded = String(socket.handshake.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim()
-    const address = forwarded || socket.handshake.address
+    const address = visitor(socket.handshake.headers, socket.handshake.address)
 
     // Every message comes from an untrusted browser: check its shape, limit its
     // rate, and let the room decide whether it is allowed.

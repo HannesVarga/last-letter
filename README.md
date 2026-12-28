@@ -10,15 +10,19 @@ Play online with a room code, or pass one device back and forth. There are no ac
 
 ## Run it
 
-You need [Node.js](https://nodejs.org) 22.18 or newer (24 recommended).
+You need [Node.js](https://nodejs.org) 22.18 or newer (24 recommended) and [Git](https://git-scm.com). After installing Node.js, open a new terminal. Then:
 
 ```sh
+git clone https://github.com/HannesVarga/last-letter.git
+cd last-letter
 npm install
 npm run build
 npm start
 ```
 
-Open <http://localhost:3000>. To play online with someone on the same Wi-Fi, they open your computer's address on port 3000.
+Open <http://localhost:3000>. Press Ctrl+C in the terminal to stop the game, and run `npm start` in the same folder to play again. If PowerShell says that running scripts is disabled, type `npm.cmd` instead of `npm`.
+
+To play online with someone on the same Wi-Fi, they open your computer's address on port 3000.
 
 For development, `npm run dev` starts the server and a hot-reloading client on <http://localhost:5173>.
 
@@ -32,10 +36,11 @@ For development, `npm run dev` starts the server and a hot-reloading client on <
 
 The repository has a `Dockerfile` that runs anywhere containers do, and a `render.yaml` for [Render](https://render.com): choose **New → Blueprint** and pick this repository.
 
-Two things to know:
+Things to know:
 
 - **Run one instance.** Rooms live in the server's memory, so a second instance would not see them, and a restart ends running games.
-- **Give it 512 MB of memory.** With all seven categories loaded it uses about 400 MB.
+- **Give it 512 MB of memory.** With all seven categories loaded it uses about 350 MB. A tenth of a processor core is enough, because `npm run build` compresses and indexes the answers ahead of time.
+- **Free hosting sleeps.** Render's free plan stops the server after 15 minutes without visitors, and the next visit takes about a minute. It can also restart at any time.
 
 Settings are optional and listed in [.env.example](.env.example). The useful one is `TMDB_TOKEN`, a free key that gives better movie posters. It stays on the server.
 

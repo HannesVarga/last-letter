@@ -47,6 +47,8 @@ export function surnameOf(name: string): string | null {
 const OFFICIAL_WEIGHT = 1.8
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'
+/** Table size, number of keys, and one count per letter. */
+const HEADER = 2 + ALPHABET.length
 
 /** Every key one typing slip away: missing, extra, wrong or swapped letters. */
 export function* oneEditAway(key: string): Generator<string> {
@@ -67,12 +69,25 @@ export class AnswerBook {
   readonly built: string
   private readonly entries: PackEntry[]
   private readonly index: KeyTable
-  private readonly byLetter = new Map<string, number[]>()
+  /** Entries by first letter, best known first. */
+  private readonly byLetter: Map<string, ArrayLike<number>>
 
-  constructor(pack: Pack) {
+  /** Indexing a large pack takes a while, so servers pass an index saved by `saveIndex`. */
+  constructor(pack: Pack, saved?: Uint32Array) {
     this.category = pack.category
     this.built = pack.built
     this.entries = pack.entries
+    if (saved) {
+      const [capacity, count, ...sizes] = saved.subarray(0, HEADER)
+      let at = HEADER
+      const take = (length: number) => saved.subarray(at, (at += length))
+      this.index = KeyTable.from([take(capacity), take(capacity), take(capacity)], count)
+      this.byLetter = new Map()
+      sizes.forEach((size, i) => { if (size) this.byLetter.set(ALPHABET[i].toUpperCase(), take(size)) })
+      return
+    }
+    const byLetter = new Map<string, number[]>()
+    this.byLetter = byLetter
     this.index = new KeyTable(pack.entries.length * 3)
     const surnames = this.category === 'footballers'
     const articles = this.category === 'movies' || this.category === 'songs' || this.category === 'artists'
@@ -89,10 +104,24 @@ export class AnswerBook {
       if (!this.eligible(e)) return
       const letter = firstLetter(name)
       if (!letter) return
-      const list = this.byLetter.get(letter)
+      const list = byLetter.get(letter)
       if (list) list.push(i)
-      else this.byLetter.set(letter, [i])
+      else byLetter.set(letter, [i])
     })
+  }
+
+  /** The finished index as plain numbers: table sizes, the tables, then entries by letter. */
+  saveIndex(): Uint32Array {
+    const lists = [...ALPHABET].map((l) => this.byLetter.get(l.toUpperCase()) ?? [])
+    const tables = this.index.tables
+    const parts: ArrayLike<number>[] = [[tables[0].length, this.index.size, ...lists.map((l) => l.length)], ...tables, ...lists]
+    const saved = new Uint32Array(parts.reduce((sum, p) => sum + p.length, 0))
+    let at = 0
+    for (const p of parts) {
+      saved.set(p, at)
+      at += p.length
+    }
+    return saved
   }
 
   get size(): number {
@@ -165,7 +194,7 @@ export class AnswerBook {
   }
 
   hasUnused(letter: string, blocked: (answer: Answer) => boolean): boolean {
-    return (this.byLetter.get(letter) ?? []).some((i) => {
+    return Array.prototype.some.call(this.byLetter.get(letter) ?? [], (i: number) => {
       const [id, name, fame, , meta = {}] = this.entries[i]
       return !blocked({ id, name, fame, meta })
     })

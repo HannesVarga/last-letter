@@ -17,6 +17,9 @@ export function OnlineEntry({ online, invite, onBack }: { online: Online; invite
   const [error, setError] = useState<string | null>(null)
   const chosen = nameOf(name, '')
 
+  // Start waking a sleeping server while the player types their name.
+  useEffect(() => { fetch('/api/health').catch(() => {}) }, [])
+
   const go = async (what: 'create' | 'join') => {
     setChecked(true)
     if (chosen === null) return
@@ -51,6 +54,7 @@ export function OnlineEntry({ online, invite, onBack }: { online: Online; invite
       <button type="button" className="link" onClick={onBack}><Back size={18} /> Main menu</button>
       <h1>Online</h1>
       {(error ?? online.message) && <p className="banner bad" role="alert">{error ?? online.message}</p>}
+      {online.waking && <p className="banner warn" role="status">Waking up the game server. This can take a minute.</p>}
       <section className="panel setup-panel"><NameField id="online-name" label="Your name" value={name} onChange={setName} error={checked && chosen === null} /></section>
       <div className="entries">{invite ? <>{join}{create}</> : <>{create}{join}</>}</div>
     </main>

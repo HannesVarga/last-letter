@@ -22,6 +22,10 @@ function writeTicket(ticket: Ticket | null) {
   }
 }
 
+/** Free hosting puts an idle server to sleep, and waking it takes about a minute. */
+const WAKE_MS = 75_000
+const SLOW_MS = 4_000
+
 const OFFLINE = { ok: false as const, error: 'Can’t reach the game server. Check your connection and try again.' }
 
 /** Online play: the server runs the game and this only shows it. */
@@ -30,6 +34,8 @@ export function useOnline() {
   const [room, setRoom] = useState<{ view: RoomView; at: number } | null>(null)
   const [lost, setLost] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  /** The server is taking so long that it is probably waking up. */
+  const [waking, setWaking] = useState(false)
   const [resuming, setResuming] = useState(() => readTicket() !== null)
 
   const forget = useCallback((why: string | null) => {
@@ -70,18 +76,23 @@ export function useOnline() {
   const enter = useCallback(async (ask: (s: Socket<ServerEvents, ClientEvents>) => Promise<JoinReply>): Promise<Reply> => {
     setMessage(null)
     writeTicket(null)
+    if (!navigator.onLine) return OFFLINE
     const s = connect()
+    const slow = setTimeout(() => setWaking(true), SLOW_MS)
     try {
       const reply = await ask(s)
       if (reply.ok) writeTicket(reply.ticket)
       return reply.ok ? { ok: true } : reply
     } catch {
       return OFFLINE
+    } finally {
+      clearTimeout(slow)
+      setWaking(false)
     }
   }, [connect])
 
-  const create = useCallback((name: string) => enter((s) => s.timeout(8_000).emitWithAck('create', name)), [enter])
-  const join = useCallback((code: string, name: string) => enter((s) => s.timeout(8_000).emitWithAck('join', code, name)), [enter])
+  const create = useCallback((name: string) => enter((s) => s.timeout(WAKE_MS).emitWithAck('create', name)), [enter])
+  const join = useCallback((code: string, name: string) => enter((s) => s.timeout(WAKE_MS).emitWithAck('join', code, name)), [enter])
 
   const ask = useCallback(async (run: (s: Socket<ServerEvents, ClientEvents>) => Promise<Reply>): Promise<Reply> => {
     const s = socket.current
@@ -102,7 +113,7 @@ export function useOnline() {
     forget(null)
   }, [forget])
 
-  return { room, lost, message, resuming, create, join, start, act, lobby, setCategory, leave, clearMessage: () => setMessage(null) }
+  return { room, lost, message, resuming, waking, create, join, start, act, lobby, setCategory, leave, clearMessage: () => setMessage(null) }
 }
 
 export type Online = ReturnType<typeof useOnline>

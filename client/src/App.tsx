@@ -93,7 +93,7 @@ export function App() {
       : <GameOver session={session} onHistory={() => setPopup('history')} onHome={goHome} onNewGame={() => { if (room) void online.lobby(); else { local.stop(); setScreen('local') } }} />
   } else if (room) content = <Lobby room={room} online={online} onLeave={goHome} />
   else if (screen === 'local') content = <LocalSetup onBack={goHome} onStart={startLocal} />
-  else if (screen === 'online' || online.message) content = <OnlineEntry online={online} invite={invite} onBack={() => { online.clearMessage(); goHome() }} />
+  else if (screen === 'online' || online.message) content = <OnlineEntry online={online} invite={invite} onBack={() => { online.leave(); goHome() }} />
   else content = <Home onOnline={() => setScreen('online')} onLocal={() => setScreen('local')} onHistory={() => setPopup('history')} />
 
   return (

@@ -23,6 +23,22 @@ export class KeyTable {
     this.values = new Uint32Array(this.capacity)
   }
 
+  /** The tables, for saving a finished index. */
+  get tables(): [Uint32Array, Uint32Array, Uint32Array] {
+    return [this.high, this.low, this.values]
+  }
+
+  /** Restores an index saved from `tables`. */
+  static from([high, low, values]: [Uint32Array, Uint32Array, Uint32Array], count: number): KeyTable {
+    const table = new KeyTable(0)
+    Object.assign(table, { high, low, values, count, capacity: values.length })
+    return table
+  }
+
+  get size(): number {
+    return this.count
+  }
+
   /** Adds a value unless `same` says an existing value already covers it. */
   add(key: string, value: number, same: (existing: number) => boolean) {
     if (this.count > this.capacity * 0.7) this.grow()

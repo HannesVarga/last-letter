@@ -1,12 +1,12 @@
-# One-click setup on Render: New > Blueprint > pick this repository.
+# Setup on Render: New > Blueprint > pick this repository.
+# For better movie posters, add TMDB_TOKEN under Environment afterwards.
 services:
   - type: web
     name: last-letter
     runtime: docker
     plan: free
+    # Cannot be changed later. Others: oregon, ohio, virginia, singapore.
+    region: frankfurt
     healthCheckPath: /api/health
     # Rooms live in memory, so run exactly one instance.
     numInstances: 1
-    envVars:
-      - key: TMDB_TOKEN
-        sync: false

@@ -88,6 +88,8 @@ export class Room {
     if (this.game && !this.game.over) return no('The game has already started.')
     if (!CATEGORIES.includes(category as Category)) return no('Unknown category.')
     this.category = category as Category
+    // Load it now, so the game starts without a wait.
+    void this.hooks.book(this.category).catch(() => {})
     this.broadcast()
     return OK
   }

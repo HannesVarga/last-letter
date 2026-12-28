@@ -13,6 +13,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/server ./server
 COPY --from=build /app/shared ./shared
 COPY --from=build /app/data/packs ./data/packs
+COPY --from=build /app/data/ready ./data/ready
 COPY --from=build /app/client/dist ./client/dist
 USER node
 EXPOSE 3000
