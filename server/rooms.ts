@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto'
 import type { AnswerBook } from '../shared/answers.ts'
 import { Game, MAX_PLAYERS, MIN_PLAYERS, WATCHING, type Action, type Reply, type Seat } from '../shared/engine.ts'
 import { CATEGORIES, isChoice, SURPRISE, type Category, type Choice } from '../shared/pack.ts'
-import { CLASSIC, cleanSettings, DETOURS, type Settings } from '../shared/settings.ts'
+import { CLASSIC, cleanSettings, detoursFor, type Settings } from '../shared/settings.ts'
 import { CODE_ALPHABET, CODE_LENGTH, REACTION_MS, REACTIONS, RECONNECT_MS, type RoomView, type Ticket } from '../shared/protocol.ts'
 
 interface Player {
@@ -133,7 +133,7 @@ export class Room {
       const others = CATEGORIES.filter((c) => c !== this.lastDrawn)
       const category = this.category === SURPRISE ? others[randomInt(others.length)] : this.category
       this.lastDrawn = category
-      const [book, ...detours] = await Promise.all([category, ...(settings.chaos ? DETOURS : [])].map(this.hooks.book))
+      const [book, ...detours] = await Promise.all([category, ...detoursFor(settings).filter((c) => c !== category)].map(this.hooks.book))
       if (this.players.length < MIN_PLAYERS) return no('Everyone else left.')
       this.players.forEach((p, i) => Object.assign(p, { seat: i, watching: false, rematch: false }))
       this.counted = false

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import { LETTER_COST_MS, WATCHING, type Action, type GameView, type Seat } from '../../../shared/engine.ts'
-import { CHAOS, CHAOS_INFO, ruleText } from '../../../shared/settings.ts'
+import { CHAOS, CHAOS_INFO, isMedley, ruleText } from '../../../shared/settings.ts'
 import type { Session } from '../lib/session.ts'
 import { sound } from '../lib/sound.ts'
 import { Art } from '../ui/Art.tsx'
@@ -72,6 +72,16 @@ function RuleBanner({ view }: { view: GameView }) {
     return () => clearInterval(timer)
   }, [ticking])
   if (!view.settings.chaos) return null
+  if (isMedley(view.settings)) {
+    const Icon = CATEGORY_ICONS[view.current]
+    return (
+      <section className="rule rule-1" aria-label="Category">
+        <Icon size={30} />
+        <p><strong>{CATEGORY_INFO[view.current].label}</strong><span>Every round is another category.</span></p>
+        {untilSpin !== null && <small>{untilSpin === 1 ? 'Last turn in this category' : `${untilSpin} turns to go`}</small>}
+      </section>
+    )
+  }
   const Icon = rule ? CHAOS_ICONS[rule.id] : Wheel
   return (
     <section className={`rule rule-${rule ? CHAOS.indexOf(rule.id) % 4 : 'none'} ${ticking ? 'ticking' : ''}`} aria-label="Special rule">

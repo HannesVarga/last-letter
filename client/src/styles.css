@@ -206,9 +206,10 @@ label, legend { font-weight: 800; }
 .category:has(:focus-visible), .choice label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 @media (hover: hover) { .category:hover { transform: translateY(-2px); } }
 .settings { display: grid; gap: 14px; padding: 16px 18px 18px; border: 3px solid var(--line); border-radius: 20px; background: var(--panel-2); }
-.presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-/* Teaming up is not another flavour of the same duel. */
-.presets label:nth-of-type(5) { grid-column: 1 / -1; }
+.presets { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.presets label { grid-column: span 2; }
+/* Playing alone there are five, without Team up. */
+.presets label:nth-of-type(4):nth-last-of-type(2), .presets label:nth-of-type(5):last-of-type { grid-column: span 3; }
 .presets legend { margin-bottom: 10px; font-size: 1.25rem; }
 .presets label { padding: 10px 12px; border: 3px solid var(--line); border-radius: 16px; background: var(--panel); cursor: pointer; transition: transform 0.14s ease-out; }
 .presets input { position: absolute; opacity: 0; pointer-events: none; }
@@ -594,7 +595,9 @@ section.entry { grid-template-rows: auto 1fr auto; }
   .lobby-seat small { display: block; line-height: 1.25; }
   .modes { gap: 14px; }
   .mode { min-height: 88px; padding: 12px 18px; }
-  .presets { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .presets { gap: 8px; }
+  .presets label, .presets label:nth-of-type(4):nth-last-of-type(2) { grid-column: span 3; }
+  .presets label:nth-of-type(5):last-of-type { grid-column: 1 / -1; }
   .home { justify-content: flex-start; padding-top: 5vh; gap: 18px; }
   .home .h1 { top: 0; left: 2%; width: 32px; } .home .h2 { top: 12%; right: 1%; width: 26px; } .home .h3 { bottom: 2%; }
   .setup-panel { padding: 16px; }

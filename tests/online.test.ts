@@ -358,14 +358,15 @@ describe('settings', () => {
     const { rule } = b.room.game!.spin!
     const where = rule.category!
     assert.equal(rule.id, 'detour')
-    assert.ok(where === 'capitals' || where === 'animals', where)
+    const say = { countries: 'Sweden', capitals: 'Stockholm', animals: 'Squirrel', cities: 'Stockholm', brands: 'Samsung', games: 'Tetris' }[where as string]
+    assert.ok(say, where)
     assert.deepEqual(a.room.game!.spin!.rule, rule)
     assert.equal((await a.act({ type: 'ready' })).ok, false)
     await new Promise((r) => setTimeout(r, 3_900))
     assert.deepEqual(await a.act({ type: 'ready' }), { ok: true })
-    await a.act({ type: 'submit', text: where === 'capitals' ? 'Stockholm' : 'Squirrel' })
+    await a.act({ type: 'submit', text: say })
     await b.until(() => b.room.game!.chain.length === 1)
-    assert.deepEqual([b.room.game!.current, b.room.game!.category, b.room.game!.chain[0].category], [where, 'countries', where])
+    assert.deepEqual([b.room.game!.current, b.room.game!.category, b.room.game!.chain[0].category ?? 'countries'], [where, 'countries', where])
   })
 
   test('the host can go straight into the next game', async () => {

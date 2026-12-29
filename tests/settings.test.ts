@@ -274,6 +274,20 @@ describe('chaos wheel', () => {
     assert.equal(g.v.current, 'countries')
   })
 
+  test('a medley changes the category every round and comes back to the first one', () => {
+    let n = 0
+    const g = game({ chaos: 1, lives: 5, wheel: ['detour'] }, { detours: [capitals()], random: () => [0.1, 0.7, 0.4][n++ % 3] })
+    const seen: string[] = []
+    for (let round = 0; round < 4; round++) {
+      seen.push(g.v.spin!.rule.category!)
+      g.wait(60_000)
+      assert.equal(g.v.current, seen.at(-1))
+      g.act({ type: 'give-up' })
+      while (g.v.phase !== 'spin') g.act({ type: 'give-up' })
+    }
+    assert.deepEqual(seen, ['capitals', 'countries', 'capitals', 'countries'])
+  })
+
   test('without small categories at hand there is no detour, and no empty wheel', () => {
     const g = game({ chaos: 1, wheel: ['detour'] })
     assert.deepEqual([g.v.phase, g.v.rule, g.v.untilSpin], ['play', null, null])

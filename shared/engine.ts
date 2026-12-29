@@ -2,7 +2,7 @@ import { AnswerBook, chainWord, lettersOf, MIN_LISTENERS, type Answer, type Matc
 import { CATEGORY_INFO } from './categories.ts'
 import { isLatin, keyOf, sequelInfo, tidy } from './normalize.ts'
 import { NUMBERED, type Category } from './pack.ts'
-import { cleanSettings, LENGTHS, type ChaosId, type Rule, type Settings } from './settings.ts'
+import { cleanSettings, isMedley, LENGTHS, type ChaosId, type Rule, type Settings } from './settings.ts'
 
 export type Seat = 0 | 1 | 2 | 3
 export const MIN_PLAYERS = 2
@@ -269,6 +269,7 @@ export class Game {
   private untilSpin = Infinity
   private spinning: { rule: Rule; wheel: ChaosId[]; endsAt: number } | null = null
   private lastChaos: ChaosId | null = null
+  private lastDetour: Category | null = null
   private attempt: Attempt | null = null
   private options: Match[] = []
   private proposal: Omit<Proposal, 'voted'> | null = null
@@ -957,7 +958,13 @@ export class Game {
     const { category } = this.base
     if (id === 'long' || id === 'short') return { id, length: LENGTHS[category][id] }
     if (id === 'rush') return { id, seconds: this.seconds ? Math.max(FASTEST_SECONDS, Math.round(this.seconds / 2)) : 10 }
-    if (id === 'detour') return { id, category: this.pick(this.detours).category }
+    if (id === 'detour') {
+      // A medley can come back to the category it started from, but never stays where it is.
+      const all = [...this.detours, ...(isMedley(this.settings) ? [this.base] : [])]
+      const other = all.filter((b) => b.category !== this.lastDetour)
+      this.lastDetour = this.pick(other.length ? other : all).category
+      return { id, category: this.lastDetour }
+    }
     if (id === 'ban') {
       const letters = [...'AEINORST'].filter((l) => l !== this.letter)
       const open = letters.filter((l) => this.base.openLetters((a) => this.blocked(a), specialOf({ id, letter: l })).length >= 18)
@@ -971,7 +978,7 @@ export class Game {
     this.spinning = null
     this.rule = rule
     this.untilSpin = rule.id === 'bomb' ? Infinity : this.settings.chaos * this.standing.length
-    if (rule.id === 'detour') this.book = this.detours.find((b) => b.category === rule.category)!
+    if (rule.id === 'detour') this.book = this.detours.find((b) => b.category === rule.category) ?? this.base
     if (rule.id === 'jackpot') {
       for (const seat of this.standing) {
         this.players[seat].skips++

@@ -76,7 +76,7 @@ Settings are optional and listed in [.env.example](.env.example). The useful one
 
 ### Settings
 
-These are the classic rules. Before a game, whoever sets it up (online, the host) can pick a preset, Classic, Party, Blitz, Full chaos or Team up, or change the details:
+These are the classic rules. Before a game, whoever sets it up (online, the host) can pick a preset, Classic, Party, Blitz, Full chaos, Medley or Team up, or change the details:
 
 | Setting | Choices |
 | --- | --- |
@@ -86,6 +86,10 @@ These are the classic rules. Before a game, whoever sets it up (online, the host
 | Skips and random letters | none, 1, 2 or 3 of each per player |
 | Unknown answers | the others vote, or they don't count |
 | Chaos wheel | off, or a spin every round, every 2 or every 3 rounds |
+
+### Medley
+
+The category changes every round, between the one you picked and countries, capital cities, animals, cities, brands and video games. The letter carries over.
 
 ### Chaos wheel
 

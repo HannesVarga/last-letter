@@ -1,6 +1,6 @@
 import { AnswerBook } from '../../../shared/answers.ts'
 import { CATEGORIES, type Category } from '../../../shared/pack.ts'
-import { DETOURS } from '../../../shared/settings.ts'
+import { detoursFor, type Settings } from '../../../shared/settings.ts'
 import { load, save } from './store.ts'
 
 type Manifest = Record<Category, { hash: string; bytes: number }>
@@ -96,8 +96,8 @@ export async function getSurprise(last: Category | null): Promise<AnswerBook> {
 const small = new Map<Category, AnswerBook>()
 
 /** The categories a chaos detour can lead to. Without a connection there may be none, and then the wheel leaves detours out. */
-export async function getDetours(from: Category): Promise<AnswerBook[]> {
-  const books = await Promise.all(DETOURS.filter((c) => c !== from).map(async (c) => {
+export async function getDetours(from: Category, settings: Settings): Promise<AnswerBook[]> {
+  const books = await Promise.all(detoursFor(settings).filter((c) => c !== from).map(async (c) => {
     try {
       if (!small.has(c)) small.set(c, new AnswerBook(JSON.parse(await text(c))))
       return small.get(c)!

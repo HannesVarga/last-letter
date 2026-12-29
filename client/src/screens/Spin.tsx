@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { READ_MS, SPIN_MS } from '../../../shared/engine.ts'
-import { CHAOS_INFO, ruleText, type ChaosId } from '../../../shared/settings.ts'
+import { CATEGORY_INFO } from '../../../shared/categories.ts'
+import type { Category } from '../../../shared/pack.ts'
+import { CHAOS_INFO, isMedley, MEDLEY, ruleText, type ChaosId } from '../../../shared/settings.ts'
 import type { Session } from '../lib/session.ts'
 import { sound } from '../lib/sound.ts'
 import { Dialog } from '../ui/Dialog.tsx'
-import { CHAOS_ICONS } from '../ui/Icons.tsx'
+import { CATEGORY_ICONS, CHAOS_ICONS } from '../ui/Icons.tsx'
 
 const TURNS = 6
 const point = (angle: number, radius: number) => `${(radius * Math.sin(angle)).toFixed(2)} ${(-radius * Math.cos(angle)).toFixed(2)}`
@@ -12,10 +14,13 @@ const point = (angle: number, radius: number) => `${(radius * Math.sin(angle)).t
 /** Colours take turns, and the last slice never matches the first one beside it. */
 const hueOf = (i: number, count: number) => (i === count - 1 && i % 4 === 0 ? 2 : i % 4)
 
-function Slices({ slices }: { slices: ChaosId[] }) {
+type Slice = ChaosId | Category
+const iconOf = (slice: Slice) => ({ ...CHAOS_ICONS, ...CATEGORY_ICONS })[slice]
+
+function Slices({ slices }: { slices: Slice[] }) {
   const size = (2 * Math.PI) / slices.length
   return slices.map((id, i) => {
-    const Icon = CHAOS_ICONS[id]
+    const Icon = iconOf(id)
     return (
       <g key={i}>
         <path d={`M0 0 L${point(i * size, 96)} A96 96 0 0 1 ${point((i + 1) * size, 96)} Z`} className={`slice slice-${hueOf(i, slices.length)}`} />
@@ -28,7 +33,11 @@ function Slices({ slices }: { slices: ChaosId[] }) {
 /** The chaos wheel. The game has already drawn the result; this shows it turning there. */
 export function SpinPopup({ session }: { session: Session }) {
   const { view, you, at, act } = session
-  const { rule, wheel, left } = view.spin!
+  const { rule, left } = view.spin!
+  // A medley only ever changes the category, so those are what is on its wheel.
+  const medley = isMedley(view.settings)
+  const wheel: Slice[] = medley ? [view.category, ...MEDLEY.filter((c) => c !== view.category)] : view.spin!.wheel
+  const drawn: Slice = medley ? rule.category! : rule.id
   const disc = useRef<SVGGElement>(null)
   const go = useRef<HTMLButtonElement>(null)
   // A wheel with only a few modes repeats them, so it still looks like one.
@@ -37,11 +46,11 @@ export function SpinPopup({ session }: { session: Session }) {
   const [stopped, setStopped] = useState(() => performance.now() - begun >= SPIN_MS || matchMedia('(prefers-reduced-motion: reduce)').matches)
   const mine = you === null || you === view.turn
   const player = view.players[view.turn].name
-  const Icon = CHAOS_ICONS[rule.id]
+  const Icon = iconOf(drawn)
 
   useEffect(() => {
     const slice = 360 / slices.length
-    const goal = 360 * TURNS - (slices.indexOf(rule.id) + 0.5) * slice
+    const goal = 360 * TURNS - (slices.indexOf(drawn) + 0.5) * slice
     let frame = 0
     let passed = -1
     const draw = () => {
@@ -71,7 +80,7 @@ export function SpinPopup({ session }: { session: Session }) {
   useEffect(() => { if (ready) go.current?.focus() }, [ready])
 
   return (
-    <Dialog title="Chaos wheel">
+    <Dialog title={medley ? 'Next category' : 'Chaos wheel'}>
       <div className="spin">
         <svg viewBox="-104 -108 208 212" className="wheel" aria-hidden="true">
           <circle r="100" className="wheel-rim" />
@@ -82,7 +91,7 @@ export function SpinPopup({ session }: { session: Session }) {
         </svg>
         <div className="spin-result" aria-live="polite">
           {stopped
-            ? <><h3>{CHAOS_INFO[rule.id].name}</h3><p>{ruleText(rule)}</p></>
+            ? <><h3>{medley ? CATEGORY_INFO[rule.category!].label : CHAOS_INFO[rule.id].name}</h3><p>{medley ? `Name ${CATEGORY_INFO[rule.category!].one} this round.` : ruleText(rule)}</p></>
             : <p className="hint">Round and round it goes…</p>}
         </div>
         {mine

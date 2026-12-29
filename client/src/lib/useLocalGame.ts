@@ -79,7 +79,7 @@ export function useLocalGame() {
     const { settings, bot: level } = setup
     const before = last.current
     const book = setup.category === SURPRISE ? await getSurprise(before?.category ?? null) : await getBook(setup.category)
-    const detours = settings.chaos ? await getDetours(book.category) : []
+    const detours = await getDetours(book.category, settings)
     const names = level ? [setup.names[0], BOTS[level].name] : setup.names
     last.current = { setup, starter, category: book.category, wins: before?.setup === setup ? before.wins : names.map(() => 0), counted: false }
     bot.current?.timers.forEach(clearTimeout)

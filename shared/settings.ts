@@ -3,6 +3,8 @@ import type { Category } from './pack.ts'
 
 /** Categories small enough to have at hand when the wheel sends players on a detour. */
 export const DETOURS: Category[] = ['countries', 'capitals', 'animals']
+/** Where a medley goes. All of them together are a smaller download than the movies. */
+export const MEDLEY: Category[] = [...DETOURS, 'cities', 'brands', 'games']
 
 /** Every mode on the chaos wheel, in wheel order. */
 export const CHAOS = ['bomb', 'long', 'rewind', 'jackpot', 'rush', 'fog', 'ban', 'detour', 'double', 'short', 'roulette', 'second', 'dip'] as const
@@ -80,17 +82,23 @@ export const CLASSIC: Settings = { time: 0, speedup: false, lives: 1, helps: 1, 
 export const TOGETHER: Settings = { ...CLASSIC, helps: 0, prove: false, together: true }
 
 export interface Preset {
-  id: 'classic' | 'party' | 'blitz' | 'chaos' | 'together'
+  id: 'classic' | 'party' | 'blitz' | 'chaos' | 'medley' | 'together'
   name: string
   blurb: string
   settings: Settings
 }
+/** With nothing but detours on the wheel, the game is a new category every time it spins. */
+export const isMedley = (s: Settings): boolean => s.chaos > 0 && s.wheel.length === 1 && s.wheel[0] === 'detour'
+/** The categories to have at hand for these settings, besides the one that was picked. */
+export const detoursFor = (s: Settings): Category[] => (isMedley(s) ? MEDLEY : s.chaos ? DETOURS : [])
+
 /** Ready-made settings for people who just want to play. */
 export const PRESETS: readonly Preset[] = [
   { id: 'classic', name: 'Classic', blurb: 'No clock, one life', settings: CLASSIC },
   { id: 'party', name: 'Party', blurb: '30 seconds, 3 lives, some chaos', settings: { ...CLASSIC, time: 30, lives: 3, helps: 2, chaos: 3 } },
   { id: 'blitz', name: 'Blitz', blurb: '15 seconds and getting faster', settings: { ...CLASSIC, time: 15, speedup: true, lives: 2, prove: false } },
   { id: 'chaos', name: 'Full chaos', blurb: 'A new rule every round', settings: { ...CLASSIC, time: 20, lives: 3, helps: 2, chaos: 1 } },
+  { id: 'medley', name: 'Medley', blurb: 'A new category every round', settings: { ...CLASSIC, time: 30, lives: 3, helps: 2, chaos: 1, wheel: ['detour'] } },
   { id: 'together', name: 'Team up', blurb: 'One clock for everyone, and every answer adds time. How long can your chain get?', settings: TOGETHER },
 ]
 
@@ -120,7 +128,7 @@ export function settingsSummary(s: Settings): string[] {
     s.lives > 1 && `${s.lives} lives`,
     s.helps !== CLASSIC.helps && (s.helps ? `${s.helps} skips and random letters` : 'No skips or random letters'),
     !s.prove && 'Only answers we know',
-    s.chaos > 0 && `Chaos wheel every ${s.chaos === 1 ? 'round' : `${s.chaos} rounds`}`,
+    s.chaos > 0 && `${isMedley(s) ? 'New category' : 'Chaos wheel'} every ${s.chaos === 1 ? 'round' : `${s.chaos} rounds`}`,
   ].filter((text) => text !== false)
 }
 
