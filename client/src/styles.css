@@ -122,7 +122,7 @@ svg { display: block; flex: none; }
 .sparkle { position: absolute; width: 34px; fill: var(--lime); stroke: var(--line); stroke-width: 1.6; stroke-linejoin: round; animation: twinkle 3.4s ease-in-out infinite; pointer-events: none; }
 
 /* Header --------------------------------------------------------------- */
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: min(1120px, 100%); margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 20px 8px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: min(1120px, 100%); margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left)); }
 .top nav { display: flex; gap: 8px; }
 .logo { display: flex; align-items: center; gap: 14px; padding: 4px; border: 0; background: none; border-radius: 14px; }
 .logo-tiles { display: flex; padding: 3px 0 6px; }
@@ -133,7 +133,7 @@ svg { display: block; flex: none; }
 .logo-text { font-size: 1.35rem; font-weight: 900; letter-spacing: -0.03em; white-space: nowrap; }
 
 /* Menu ----------------------------------------------------------------- */
-main { width: min(1120px, 100%); margin: 0 auto; padding: 16px 20px max(40px, env(safe-area-inset-bottom)); }
+main { width: min(1120px, 100%); margin: 0 auto; padding: 16px max(20px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
 .home { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; padding-bottom: 9vh; }
 .hero { font-size: clamp(2.9rem, 10.5vw, 6.2rem); line-height: 0.98; letter-spacing: -0.045em; }
 .hero span { display: inline-block; text-shadow: 0 0.075em 0 var(--drop-color, #7d5fe0); }
@@ -707,4 +707,23 @@ section.entry { grid-template-rows: auto 1fr auto; }
   .actions > :only-child { grid-column: 1 / -1; }
   .past li { grid-template-columns: auto 1fr; }
   .past .meta { grid-column: 2; text-align: left; }
+}
+
+/* The narrowest phones, or a larger phone with everything zoomed in. */
+@media (max-width: 360px) {
+  .top:has(.leave) .logo-text { display: none; }
+  .segments label { padding-inline: 2px; font-size: 0.8rem; white-space: normal; }
+  .board { grid-template-columns: 76px minmax(0, 1fr); gap: 10px; padding: 12px; }
+  .art-stage { height: 104px; }
+  .need { gap: 8px; }
+  .letter { font-size: 4rem; }
+}
+
+/* A phone on its side: the wheel next to its result, so the button stays in view. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .spin { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 22px; }
+  .wheel { grid-row: 1 / span 2; width: min(38vw, 58dvh); }
+  .spin-result { align-self: end; }
+  .spin > :last-child { align-self: start; }
+  .dialog-body { gap: 10px; padding: 14px 20px; }
 }
