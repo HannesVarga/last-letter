@@ -1,10 +1,10 @@
 # Last Letter
 
-A word chain game for two to four players. Name something from the category, and your answer has to start with the last letter of the one before:
+A word chain game for two to four players, or for one against the computer. Name something from the category, and your answer has to start with the last letter of the one before:
 
 > Andrea Pirl**o** → **O**mar Reki**k** → **K**ant**é** → **E**rling Haalan**d** → **D**avid Beckham
 
-Play online with a room code, or pass one device back and forth. There are no accounts, no points and no rounds. The game ends when someone gives up or runs out of time.
+Play online with a room code, pass one device back and forth, or take on a computer opponent at three levels. There are no accounts and no rounds. The game ends when someone has no answer and someone else does.
 
 **Categories:** footballers, actors, movies & series, countries, capital cities, songs, music artists.
 
@@ -47,21 +47,27 @@ Settings are optional and listed in [.env.example](.env.example). The useful one
 ## Rules worth knowing
 
 - Capitals, accents, spaces and punctuation don't matter: `ngolo kante` becomes N'Golo Kanté. Digits don't count as letters, so CR7 ends on R.
+- One wrong letter in an answer of seven letters or more is forgiven when it is clear what was meant: `Critiano Ronaldo` counts. Shorter answers only get that for well-known names.
 - One person is one answer. After Zlatan, Ibrahimović is taken. A title is also one answer in every language, and Home Alone blocks its numbered sequels.
+- The first letter is drawn from those with plenty of well-known answers.
+- Giving up or running out of time knocks you out, and the next player gets the same letter. The last one standing wins, but has to back it up by answering that letter too. If nobody can, nobody is out.
+- When a letter beats everyone, or has no answers left, the game takes another letter from the last answer: after Germany, the Y could become an R.
 - Three wrong guesses in a turn start a 10-second timer. More guesses never reset it. It pauses only while the others review an answer.
-- Giving up or running out of time knocks you out. The next player gets the same letter, and the last one standing wins.
-- If the database doesn't know an answer, the player backs it up with a fact and the opponent decides. With three or four players, at least half of the others have to accept. One single-letter typo per player per game can be corrected the same way.
+- When a clock runs out, whatever has been typed is sent. Around one device, the clock waits two seconds while it changes hands.
+- If the database doesn't know an answer, the player proves it with a fact and the opponent decides. With three or four players, at least half of the others have to accept. A declined answer can't be sent again. The computer takes your word for it.
 - Each player can skip one turn and swap one letter.
 - Music artists need 50,000 monthly listeners on Spotify. Artists outside our ranking go to the other players, with a link to check.
-- If no answers are left on a letter, or nobody can answer it, the game picks a new one. Online, a review that is ignored for a minute counts as accepted, so nobody can stall.
+- Online, nobody can stall: a review that is ignored for a minute counts as accepted, and a turn without a time limit ends after two minutes.
+- Answers that hardly anyone would think of are marked as deep cuts.
 
 ### Settings
 
-These are the classic rules. Before a game, whoever sets it up can change them (online, the host):
+These are the classic rules. Before a game, whoever sets it up (online, the host) can pick a preset, Classic, Party, Blitz or Full chaos, or change the details:
 
 | Setting | Choices |
 | --- | --- |
 | Time per answer | off, 10, 15, 20, 30, 45 or 60 seconds. The clock waits up to 30 seconds while you write a proof |
+| Clock | steady, or getting faster: a tenth less after every five answers, down to 5 seconds |
 | Lives | 1, 2, 3 or 5. Running out of time or giving up costs one |
 | Skips and random letters | none, 1, 2 or 3 of each per player |
 | Unknown answers | the others vote, or they don't count |
@@ -97,7 +103,7 @@ data/      packs/ is generated, curated/ is edited by hand
 tests/
 ```
 
-The rules live in one class, `Game` in [shared/engine.ts](shared/engine.ts). Online, the server owns it: browsers send actions such as "submit this text" and get back what they are allowed to see. The countdown is a deadline on the server's clock. In same-screen mode the same class runs in the browser, so it works offline once a category has been downloaded.
+The rules live in one class, `Game` in [shared/engine.ts](shared/engine.ts). Online, the server owns it: browsers send actions such as "submit this text" and get back what they are allowed to see. The countdown is a deadline on the server's clock. In same-screen and solo mode the same class runs in the browser, so they work offline once a category has been downloaded. The computer opponent in [shared/bot.ts](shared/bot.ts) plays through the same actions as everyone else: it knows a share of the best-known answers, and better levels know more and think faster.
 
 Finished games are stored in the browser for seven days and never sent anywhere.
 
@@ -116,7 +122,7 @@ Downloads are cached in `.cache/`. Add `-- --fresh` for new data, or name a cate
 
 Songs that MusicBrainz lists are left out when a lesser-known artist released them only once. The limits are in `scripts/build-data.ts`.
 
-To add a nickname or fix a country name, edit the files in `data/curated/` and rebuild.
+To add a nickname or fix a country name, edit the files in `data/curated/` and rebuild. Names that are listed in a category but famous for something else are in [shared/misfits.ts](shared/misfits.ts). They still count, but the computer and the "could have said" suggestions skip them.
 
 Pictures are not stored. The server looks up an address the first time an answer is played and remembers it, trying Wikimedia Commons, TMDB, TVmaze, Deezer, Apple Music and Wikipedia depending on the category. If there is no picture, the game draws a card.
 

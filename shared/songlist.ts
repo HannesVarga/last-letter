@@ -68,6 +68,11 @@ export class SongList {
     this.places = places.subarray(0, count)
   }
 
+  /** Everyone with album tracks in the list. */
+  artists(): Set<string> {
+    return new Set(this.lines.map((line) => line.slice(0, line.indexOf(TAB))))
+  }
+
   title(i: number): string {
     const line = this.lines[this.places[i] >>> 8]
     const start = this.starts[i]

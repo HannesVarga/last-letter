@@ -6,7 +6,7 @@ const LENGTH = 2 * Math.PI * R
 
 interface Props {
   left: number
-  /** What a full ring stands for. */
+  /** What a full ring stands for. With more than this left, it waits there. */
   total: number
   paused: boolean
   /** performance.now() when `left` was measured. */
@@ -26,7 +26,8 @@ export function NeonRing({ left, total, paused, at, audible = false, size = 'lar
     let frame = 0
     let shown = -1
     const draw = () => {
-      const now = Math.max(0, paused ? left : left - (performance.now() - at))
+      const rest = Math.max(0, paused ? left : left - (performance.now() - at))
+      const now = Math.min(rest, total)
       const seconds = Math.ceil(now / 1000)
       if (seconds !== shown) {
         if (digits.current) digits.current.textContent = String(seconds)

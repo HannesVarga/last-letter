@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { pastGames } from '../lib/history.ts'
 import { Linked } from '../ui/bits.tsx'
-import { Arrow, Clock, Globe, Monitor, Sparkle } from '../ui/Icons.tsx'
+import { Arrow, Clock, Globe, Monitor, Robot, Sparkle } from '../ui/Icons.tsx'
 
 const CHAINS = [
   ['Andrea Pirlo', 'Omar Rekik', 'Kanté', 'Erling Haaland'],
@@ -28,13 +28,13 @@ function ChainDemo() {
   )
 }
 
-export function Home({ onOnline, onLocal, onHistory }: { onOnline: () => void; onLocal: () => void; onHistory: () => void }) {
+export function Home({ onOnline, onLocal, onSolo, onHistory }: { onOnline: () => void; onLocal: () => void; onSolo: () => void; onHistory: () => void }) {
   const [played] = useState(() => pastGames().length)
   return (
     <main className="home">
       <Sparkle className="h1" /><Sparkle className="h2" /><Sparkle className="h3" />
       <h1 className="hero"><span>Ready</span> <span>to</span> <span>play?</span></h1>
-      <p className="tagline">Two to four players, seven categories, one chain.</p>
+      <p className="tagline">One to four players, seven categories, one chain.</p>
       <ChainDemo />
       <div className="modes">
         <button type="button" className="mode mode-online" onClick={onOnline}>
@@ -42,6 +42,9 @@ export function Home({ onOnline, onLocal, onHistory }: { onOnline: () => void; o
         </button>
         <button type="button" className="mode mode-local" onClick={onLocal}>
           <Monitor size={52} /><span><strong>Same screen</strong><small>Take turns on one device</small></span><Arrow size={30} className="go" />
+        </button>
+        <button type="button" className="mode mode-solo" onClick={onSolo}>
+          <Robot size={52} /><span><strong>Solo</strong><small>Beat the computer</small></span><Arrow size={30} className="go" />
         </button>
       </div>
       <button type="button" className="button quiet" onClick={onHistory}><Clock size={20} /> Game history{played > 0 && <b className="count">{played}</b>}</button>

@@ -91,6 +91,11 @@ const sounds = {
     knock(ctx, 500, 0.9, 0.35)
     tone(ctx, { from: 150, to: 32, length: 0.75, gain: 0.45 })
   },
+  /** Online: it is your turn. Waits for the sound of the answer before it. */
+  turn(ctx: AudioContext) {
+    tone(ctx, { at: 0.2, from: 880, length: 0.14, type: 'triangle', gain: 0.2 })
+    tone(ctx, { at: 0.34, from: 1174.660, length: 0.32, type: 'triangle', gain: 0.2 })
+  },
   hurt(ctx: AudioContext) {
     tone(ctx, { from: 440, to: 220, length: 0.18, type: 'triangle', gain: 0.2 })
     tone(ctx, { at: 0.14, from: 294, to: 147, length: 0.28, type: 'triangle', gain: 0.18 })
@@ -106,6 +111,11 @@ const sounds = {
     ;[392, 349.23, 311.13].forEach((f, i) => tone(ctx, { at: i * 0.17, from: f, to: f * 0.97, length: 0.2, type: 'triangle', gain: 0.18 }))
     tone(ctx, { at: 0.51, from: 261.63, to: 98, length: 0.6, type: 'triangle', gain: 0.2 })
   },
+}
+
+/** A short buzz on phones that can. Sound off means no buzzing either. */
+export function buzz() {
+  if (!muted) navigator.vibrate?.([70, 50, 70])
 }
 
 export function sound(name: keyof typeof sounds) {

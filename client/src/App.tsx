@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { WATCHING } from '../../shared/engine.ts'
+import { WATCHING, type Seat } from '../../shared/engine.ts'
 import { cleanCode } from '../../shared/protocol.ts'
 import { record } from './lib/history.ts'
 import type { Session } from './lib/session.ts'
-import { isMuted, setMuted, sound } from './lib/sound.ts'
+import { buzz, isMuted, setMuted, sound } from './lib/sound.ts'
 import { loadTheme, saveTheme } from './lib/store.ts'
 import { useLocalGame } from './lib/useLocalGame.ts'
 import { useOnline } from './lib/useOnline.ts'
@@ -42,6 +42,34 @@ function useGameEvents(session: Session | null) {
   }, [view, you])
 }
 
+const TITLE = document.title
+
+/** Online, players look away while they wait: a sound, a buzz and the tab's title call them back. */
+function useTurnSignal(session: Session | null, online: boolean) {
+  const view = session?.view
+  const you = session?.you ?? null
+  let wanted: 'turn' | 'vote' | null = null
+  if (online && view && typeof you === 'number' && view.phase !== 'over' && !view.players[you].out) {
+    const { proposal } = view
+    if (proposal) wanted = proposal.by !== you && !proposal.voted.includes(you) ? 'vote' : null
+    else if (view.turn === you) wanted = 'turn'
+  }
+  const was = useRef(wanted)
+  useEffect(() => {
+    if (wanted && wanted !== was.current) {
+      sound('turn')
+      buzz()
+    }
+    was.current = wanted
+  }, [wanted, view?.id])
+  const waiting = online && view && view.phase !== 'over' && !wanted ? (view.proposal ? 'Voting' : `${view.players[view.turn].name}’s turn`) : null
+  const title = wanted === 'turn' ? '▶ Your turn!' : wanted === 'vote' ? '▶ Your vote!' : waiting
+  useEffect(() => {
+    document.title = title ? `${title} · ${TITLE}` : TITLE
+    return () => { document.title = TITLE }
+  }, [title])
+}
+
 /** What happens to a game when this player walks away from it. */
 function leaving({ view, you }: Session): string {
   const standing = view.players.filter((p) => !p.out)
@@ -55,7 +83,7 @@ function leaving({ view, you }: Session): string {
 
 export function App() {
   const [invite, setInvite] = useState(() => cleanCode(new URLSearchParams(location.search).get('room')))
-  const [screen, setScreen] = useState<'home' | 'local' | 'online'>(() => (invite ? 'online' : 'home'))
+  const [screen, setScreen] = useState<'home' | 'local' | 'solo' | 'online'>(() => (invite ? 'online' : 'home'))
   const [popup, setPopup] = useState<'help' | 'history' | 'leave' | null>(null)
   const [theme, setTheme] = useState(loadTheme)
   const [quiet, setQuiet] = useState(isMuted)
@@ -63,10 +91,17 @@ export function App() {
   const online = useOnline()
 
   const room = online.room?.view ?? null
-  const remote: Session | null = room?.game && online.room ? { view: room.game, at: online.room.at, you: room.playing ?? WATCHING, act: online.act } : null
+  const remote: Session | null = room?.game && online.room
+    ? {
+        view: room.game, at: online.room.at, you: room.playing ?? WATCHING, act: online.act, draft: online.draft,
+        wins: room.game.players.map((_, seat) => room.wins[room.seats.indexOf(seat as Seat)] ?? 0),
+        typing: online.typing, reactions: { list: online.reactions, send: online.react },
+      }
+    : null
   const session = room ? remote : local.session
   const active = !!session && session.view.phase !== 'over'
   useGameEvents(session)
+  useTurnSignal(session, !!room)
 
   // The room code only matters for the first visit through an invite link.
   useEffect(() => { if (location.search) history.replaceState(null, '', location.pathname) }, [])
@@ -102,18 +137,22 @@ export function App() {
   const askHome = () => (active ? setPopup('leave') : goHome())
 
   // Anyone can go on at one device; online, that is up to the host.
-  const again = !room ? local.again : room.you === 0 && room.names.filter(Boolean).length > 1 ? online.start : undefined
+  const together = !!room && room.names.filter(Boolean).length > 1
+  const again = !room ? local.again : room.you === 0 && together ? online.start : undefined
+  const rematch = room && together
+    ? { names: room.names.filter((name, place) => name !== null && place !== room.you && room.rematch[place]) as string[], asked: room.rematch[room.you], ask: room.you === 0 ? undefined : online.askRematch }
+    : undefined
 
   let content
   if (online.resuming && !room) content = <main className="setup"><h1>Getting you back in…</h1></main>
   else if (session) {
     content = active
       ? <GameScreen key={session.view.id} session={session} lost={!!room && online.lost} away={room?.away ?? []} />
-      : <GameOver session={session} onAgain={again} onHistory={() => setPopup('history')} onHome={goHome} onNewGame={() => { if (room) void online.lobby(); else { local.stop(); setScreen('local') } }} />
+      : <GameOver session={session} onAgain={again} rematch={rematch} onHistory={() => setPopup('history')} onHome={goHome} onNewGame={() => { if (room) void online.lobby(); else local.stop() }} />
   } else if (room) content = <Lobby room={room} online={online} onLeave={goHome} />
-  else if (screen === 'local') content = <LocalSetup onBack={goHome} onStart={local.start} />
+  else if (screen === 'local' || screen === 'solo') content = <LocalSetup key={screen} solo={screen === 'solo'} onBack={goHome} onStart={local.start} />
   else if (screen === 'online' || online.message) content = <OnlineEntry online={online} invite={invite} onBack={() => { online.leave(); goHome() }} />
-  else content = <Home onOnline={() => setScreen('online')} onLocal={() => setScreen('local')} onHistory={() => setPopup('history')} />
+  else content = <Home onOnline={() => setScreen('online')} onLocal={() => setScreen('local')} onSolo={() => setScreen('solo')} onHistory={() => setPopup('history')} />
 
   return (
     <>

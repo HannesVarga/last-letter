@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import type { Action, Reply } from '../../../shared/engine.ts'
-import type { Category } from '../../../shared/pack.ts'
+import type { Choice } from '../../../shared/pack.ts'
 import type { Settings } from '../../../shared/settings.ts'
-import type { ClientEvents, JoinReply, RoomView, ServerEvents, Ticket } from '../../../shared/protocol.ts'
+import { REACTIONS, type ClientEvents, type JoinReply, type RoomView, type ServerEvents, type Ticket } from '../../../shared/protocol.ts'
+import type { Reaction } from './session.ts'
 
 const TICKET = 'last-letter:ticket'
 
@@ -27,6 +28,12 @@ function writeTicket(ticket: Ticket | null) {
 const WAKE_MS = 75_000
 const SLOW_MS = 4_000
 
+/** The others see "typing" for this long after the last sign of it. */
+const TYPING_MS = 1_800
+const REACTION_SHOWN_MS = 2_600
+/** Often enough that the last letters still arrive when time runs out. */
+const DRAFT_MS = 250
+
 const OFFLINE = { ok: false as const, error: 'Can’t reach the game server. Check your connection and try again.' }
 
 /** Online play: the server runs the game and this only shows it. */
@@ -34,6 +41,13 @@ export function useOnline() {
   const socket = useRef<Socket<ServerEvents, ClientEvents> | null>(null)
   const [room, setRoom] = useState<{ view: RoomView; at: number } | null>(null)
   const [lost, setLost] = useState(false)
+  const [typing, setTyping] = useState(false)
+  const [reactions, setReactions] = useState<Reaction[]>([])
+  const latest = useRef<RoomView | null>(null)
+  const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const draftTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const draftText = useRef('')
+  const reactionId = useRef(0)
   const [message, setMessage] = useState<string | null>(null)
   /** The server is taking so long that it is probably waking up. */
   const [waking, setWaking] = useState(false)
@@ -52,9 +66,24 @@ export function useOnline() {
     const s: Socket<ServerEvents, ClientEvents> = io({ transports: ['websocket', 'polling'], reconnectionDelayMax: 3_000 })
     socket.current = s
     s.on('room', (view) => {
+      const before = latest.current?.game
+      if (before?.turn !== view.game?.turn || before?.chain.length !== view.game?.chain.length) setTyping(false)
+      latest.current = view
       setRoom({ view, at: performance.now() })
       setLost(false)
       setResuming(false)
+    })
+    s.on('typing', () => {
+      setTyping(true)
+      clearTimeout(typingTimer.current)
+      typingTimer.current = setTimeout(() => setTyping(false), TYPING_MS)
+    })
+    s.on('reaction', (place, n) => {
+      const name = latest.current?.names[place]
+      if (!name || !REACTIONS[n]) return
+      const id = ++reactionId.current
+      setReactions((all) => [...all.slice(-7), { id, name, seat: latest.current!.seats[place], emoji: REACTIONS[n] }])
+      setTimeout(() => setReactions((all) => all.filter((r) => r.id !== id)), REACTION_SHOWN_MS)
     })
     s.on('closed', (reason) => {
       forget(reason)
@@ -103,7 +132,22 @@ export function useOnline() {
   const act = useCallback((action: Action) => ask((s) => s.timeout(5_000).emitWithAck('act', action)), [ask])
   const start = useCallback(() => ask((s) => s.timeout(15_000).emitWithAck('start')), [ask])
   const lobby = useCallback(() => ask((s) => s.timeout(5_000).emitWithAck('lobby')), [ask])
-  const setCategory = useCallback((c: Category) => ask((s) => s.timeout(5_000).emitWithAck('category', c)), [ask])
+  const askRematch = useCallback(() => ask((s) => s.timeout(5_000).emitWithAck('rematch')), [ask])
+  const react = useCallback((n: number) => { socket.current?.emit('react', n) }, [])
+  /** Sends the first letter at once and then the latest text a few times a second. */
+  const draft = useCallback((text: string) => {
+    const waiting = draftTimer.current !== undefined
+    draftText.current = text
+    if (waiting) return
+    const send = (sent: string | null) => {
+      if (draftText.current === sent) return void (draftTimer.current = undefined)
+      const now = draftText.current
+      socket.current?.emit('draft', now)
+      draftTimer.current = setTimeout(() => send(now), DRAFT_MS)
+    }
+    send(null)
+  }, [])
+  const setCategory = useCallback((c: Choice) => ask((s) => s.timeout(5_000).emitWithAck('category', c)), [ask])
 
   const setSettings = useCallback((settings: Settings) => ask((s) => s.timeout(5_000).emitWithAck('settings', settings)), [ask])
 
@@ -116,7 +160,7 @@ export function useOnline() {
     forget(null)
   }, [forget])
 
-  return { room, lost, message, resuming, waking, create, join, start, act, lobby, setCategory, setSettings, leave, clearMessage: () => setMessage(null) }
+  return { room, lost, message, resuming, waking, create, join, start, act, draft, typing, react, reactions, askRematch, lobby, setCategory, setSettings, leave, clearMessage: () => setMessage(null) }
 }
 
 export type Online = ReturnType<typeof useOnline>

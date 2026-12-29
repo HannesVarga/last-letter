@@ -53,6 +53,8 @@ export interface Settings {
   time: number
   /** How often a player can run out of time or give up before being out. */
   lives: number
+  /** Whether the clock gets shorter as the chain grows. Only matters with a time limit. */
+  speedup: boolean
   /** Skips per player, and as many random letters. */
   helps: number
   /** Whether the others can approve answers the database does not know. */
@@ -71,7 +73,23 @@ export const CHOICES = {
 } as const
 
 /** The rules the game had before there were settings. */
-export const CLASSIC: Settings = { time: 0, lives: 1, helps: 1, prove: true, chaos: 0, wheel: [...CHAOS] }
+export const CLASSIC: Settings = { time: 0, speedup: false, lives: 1, helps: 1, prove: true, chaos: 0, wheel: [...CHAOS] }
+
+export interface Preset {
+  id: 'classic' | 'party' | 'blitz' | 'chaos'
+  name: string
+  blurb: string
+  settings: Settings
+}
+/** Ready-made settings for people who just want to play. */
+export const PRESETS: readonly Preset[] = [
+  { id: 'classic', name: 'Classic', blurb: 'No clock, one life', settings: CLASSIC },
+  { id: 'party', name: 'Party', blurb: '30 seconds, 3 lives, some chaos', settings: { ...CLASSIC, time: 30, lives: 3, helps: 2, chaos: 3 } },
+  { id: 'blitz', name: 'Blitz', blurb: '15 seconds and getting faster', settings: { ...CLASSIC, time: 15, speedup: true, lives: 2, prove: false } },
+  { id: 'chaos', name: 'Full chaos', blurb: 'A new rule every round', settings: { ...CLASSIC, time: 20, lives: 3, helps: 2, chaos: 1 } },
+]
+
+export const sameSettings = (a: Settings, b: Settings) => JSON.stringify(cleanSettings(a)) === JSON.stringify(cleanSettings(b))
 
 /** Settings from storage or another player's browser, with anything odd replaced. */
 export function cleanSettings(raw: unknown): Settings {
@@ -79,8 +97,10 @@ export function cleanSettings(raw: unknown): Settings {
   const pick = (key: keyof typeof CHOICES) => ((CHOICES[key] as readonly unknown[]).includes(given[key]) ? (given[key] as number) : CLASSIC[key])
   const listed = Array.isArray(given.wheel) ? CHAOS.filter((id) => (given.wheel as unknown[]).includes(id)) : []
   return {
-    time: pick('time'), lives: pick('lives'), helps: pick('helps'), chaos: pick('chaos'),
+    time: pick('time'), speedup: given.speedup === true && pick('time') > 0,
+    lives: pick('lives'), helps: pick('helps'),
     prove: typeof given.prove === 'boolean' ? given.prove : CLASSIC.prove,
+    chaos: pick('chaos'),
     wheel: listed.length ? listed : [...CHAOS],
   }
 }
@@ -88,7 +108,7 @@ export function cleanSettings(raw: unknown): Settings {
 /** The settings that differ from the classic rules, in a few words each. */
 export function settingsSummary(s: Settings): string[] {
   return [
-    s.time ? `${s.time} seconds per answer` : 'No time limit',
+    s.time ? `${s.time} seconds per answer${s.speedup ? ', getting faster' : ''}` : 'No time limit',
     s.lives > 1 && `${s.lives} lives`,
     s.helps !== CLASSIC.helps && (s.helps ? `${s.helps} skips and random letters` : 'No skips or random letters'),
     !s.prove && 'Only answers we know',

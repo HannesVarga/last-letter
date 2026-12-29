@@ -1,5 +1,6 @@
 import { KeyTable } from './keytable.ts'
 import type { Category, Meta, Pack, PackEntry } from './pack.ts'
+import { MISFITS } from './misfits.ts'
 import { firstLetter, fold, isLatin, keyOf, umlautKeyOf } from './normalize.ts'
 import { SongList } from './songlist.ts'
 
@@ -55,6 +56,23 @@ export function surnameOf(name: string): string | null {
  */
 const OFFICIAL_WEIGHT = 1.8
 
+/**
+ * Fame is the number of Wikipedia editions, or monthly listeners for artists.
+ * `familiar` is about the 5,000th best-known answer and `rare` the 20,000th.
+ * In the small categories everything is familiar.
+ */
+const FAME: Record<Category, { familiar: number; rare: number }> = {
+  footballers: { familiar: 33, rare: 18 },
+  actors: { familiar: 35, rare: 17 },
+  movies: { familiar: 30, rare: 14 },
+  countries: { familiar: 0, rare: 0 },
+  capitals: { familiar: 0, rare: 0 },
+  songs: { familiar: 14, rare: 6 },
+  artists: { familiar: 3_300_000, rare: 700_000 },
+}
+/** Short words are one letter away from something too easily, unless that something is famous. */
+const LONG_ENOUGH = 7
+
 /** Hides versions of a song that are far less known than the best-known one. */
 const SONG_CONTRAST = 4
 /** Typing "ghost town" means Kanye West's "Ghost Town" before Madonna's "Ghosttown". */
@@ -87,6 +105,9 @@ export class AnswerBook {
   private readonly index: KeyTable
   /** Entries by first letter, best known first. */
   private readonly byLetter: Map<string, ArrayLike<number>>
+
+  /** Filled by `known`, best known first. */
+  private famous: Answer[] = []
 
   /** Indexing a large pack takes a while, so servers pass an index saved by `saveIndex`. */
   constructor(pack: Pack, saved?: Uint32Array) {
@@ -210,7 +231,71 @@ export class AnswerBook {
     return all.filter((m) => m.official || m.answer.fame > top)
   }
 
-  /** The single clear answer one typing slip away that `fits`, or null. */
+  /** How well known an answer is: Wikipedia editions, or monthly listeners for artists. */
+  weigh({ fame, meta }: Pick<Answer, 'fame' | 'meta'>): number {
+    return this.category === 'artists' ? (meta.ml ?? 0) : fame
+  }
+
+  /** Whether most players would never have thought of this answer. */
+  isRare(answer: Answer): boolean {
+    return this.weigh(answer) < FAME[this.category].rare
+  }
+
+  /** The best-known answers, leaving out anthems and people who are famous for something else. */
+  known(count: number): Answer[] {
+    if (this.famous.length >= count || (this.famous.length && this.entries.length <= this.famous.length * 2)) return this.famous.slice(0, count)
+    const skip = MISFITS[this.category]
+    const found: Answer[] = []
+    // Packs are sorted by fame, which says little about how much an artist is played.
+    const byPlays = this.category === 'artists'
+    // Anthems have more Wikipedia articles than any hit, but nobody with an album.
+    const singers = this.category === 'songs' && this.songs.length ? this.songs.artists() : null
+    const isHit = ({ by = '', y = '' }: Meta) => !singers || (Number(y.slice(0, 4)) >= 1950 && (singers.has(by) || singers.has(by.split(/ & |, /)[0])))
+    const end = Math.min(this.entries.length, byPlays ? ARTISTS_TO_COMPARE : Infinity)
+    for (let i = 0; i < end && (byPlays || found.length < count); i++) {
+      const e = this.entry(i)
+      const [id, name, fame, , meta = {}] = e
+      if (!this.eligible(e) || skip?.has(name) || !lettersOf(name) || !isHit(meta)) continue
+      found.push({ id, name, fame, meta })
+    }
+    if (byPlays) found.sort((a, b) => this.weigh(b) - this.weigh(a))
+    this.famous = found
+    return found.slice(0, count)
+  }
+
+  /** Letters with plenty of well-known answers, for a fair first move. */
+  startLetters(special?: Special): string[] {
+    const count = new Map<string, number>()
+    for (const { name } of this.known(1_000)) {
+      const word = lettersOf(name)
+      if (special && !special.allows(word)) continue
+      const letter = special?.backwards ? word.at(-1)! : word[0]
+      count.set(letter, (count.get(letter) ?? 0) + 1)
+    }
+    return [...count].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([letter]) => letter)
+  }
+
+  /** The best-known answers that could be played on a letter. */
+  suggest(letter: string, blocked: (answer: Answer) => boolean, special: Special | undefined, count: number): Answer[] {
+    const found = new Map<string, Answer>()
+    const consider = (answer: Answer) => {
+      const word = lettersOf(answer.name)
+      if (word && (special?.backwards ? word.at(-1) : word[0]) === letter && (!special || special.allows(word)) && !blocked(answer)) found.set(answer.id, answer)
+      return found.size >= count
+    }
+    if (this.known(1_500).some(consider) || special?.backwards) return [...found.values()]
+    const list = this.byLetter.get(letter) ?? []
+    for (let n = 0; n < Math.min(list.length, SEARCH); n++) {
+      const [id, name, fame, , meta = {}] = this.entry(list[n])
+      if (consider({ id, name, fame, meta })) break
+    }
+    return [...found.values()]
+  }
+
+  /**
+   * The single clear answer one typing slip away that `fits`, or null. Short
+   * words only match something familiar, because random ones often come close.
+   */
   nearest(text: string, fits: (match: Match) => boolean = () => true): Match | null {
     const key = keyOf(text)
     if (key.length < 5) return null
@@ -222,7 +307,7 @@ export class AnswerBook {
       if (!same || match.score > same.score) best.set(match.answer.id, match)
     }
     const [top, second] = [...best.values()].sort((a, b) => b.score - a.score)
-    if (!top) return null
+    if (!top || (key.length < LONG_ENOUGH && this.weigh(top.answer) < FAME[this.category].familiar)) return null
     return !second || top.score >= second.score * 3 ? top : null
   }
 
@@ -265,6 +350,8 @@ export class AnswerBook {
 }
 
 export const MIN_LISTENERS = 50_000
+/** Nobody outside the best-known ones has the most listeners, so the rest need not be looked at. */
+const ARTISTS_TO_COMPARE = 12_000
 
 /** What a chaos mode asks of answers, when looking for letters that can still be played. */
 export interface Special {

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { BOTS, LEVELS } from '../../../shared/bot.ts'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
-import { MAX_PLAYERS, MIN_PLAYERS, type Seat } from '../../../shared/engine.ts'
-import type { Category } from '../../../shared/pack.ts'
+import { MAX_PLAYERS, MIN_PLAYERS, type Level, type Seat } from '../../../shared/engine.ts'
+import { SURPRISE, type Choice } from '../../../shared/pack.ts'
 import { cleanSettings, type Settings } from '../../../shared/settings.ts'
 import { offlineState, saveAll, type OfflineState } from '../lib/packs.ts'
 import { load, save } from '../lib/store.ts'
@@ -19,7 +20,7 @@ function OfflineNote() {
   const refresh = useCallback(() => { void offlineState().then(setState) }, [])
   useEffect(refresh, [refresh])
   if (!state) return null
-  if (state.saved === state.total) return <p className="offline-note"><Check size={18} /> All categories are saved, so this mode works offline.</p>
+  if (state.saved === state.total) return <p className="offline-note"><Check size={18} /> All categories are saved, so you can play offline.</p>
   const start = async () => {
     setBusy(true)
     setError(false)
@@ -50,27 +51,33 @@ function distinct(names: string[]): string[] {
   })
 }
 
-export function LocalSetup({ onBack, onStart }: { onBack: () => void; onStart: (setup: LocalSetupChoice) => Promise<void> }) {
-  const [names, setNames] = useState<NameValue[]>(() => load('local-names', [NOBODY, NOBODY]))
-  const [category, setCategory] = useState<Category>(() => load('category', 'footballers'))
-  const [settings, setSettings] = useState<Settings>(() => cleanSettings(load('settings', null)))
+const LEVEL_NAMES: Record<Level, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+
+/** Everything before a game on this device: for two to four players, or for one against the computer. */
+export function LocalSetup({ solo, onBack, onStart }: { solo: boolean; onBack: () => void; onStart: (setup: LocalSetupChoice) => Promise<void> }) {
+  const [namesKey, settingsKey] = solo ? ['solo-name', 'solo-settings'] : ['local-names', 'settings']
+  const [names, setNames] = useState<NameValue[]>(() => load(namesKey, solo ? [NOBODY] : [NOBODY, NOBODY]))
+  const [level, setLevel] = useState<Level>(() => load('level', 'easy'))
+  const [category, setCategory] = useState<Choice>(() => load('category', 'footballers'))
+  const [settings, setSettings] = useState<Settings>(() => cleanSettings(load(settingsKey, null)))
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const chosen = names.map((n, i) => nameOf(n, `Guest ${i + 1}`))
+  const chosen = names.map((n, i) => nameOf(n, solo ? 'Guest' : `Guest ${i + 1}`))
   const change = (i: number, value: NameValue) => setNames((all) => all.map((n, at) => (at === i ? value : n)))
 
   const start = async () => {
     setChecked(true)
     const ready = chosen.filter((n) => n !== null)
     if (ready.length < names.length) return
-    save('local-names', names)
+    save(namesKey, names)
+    if (solo) save('level', level)
     save('category', category)
-    save('settings', settings)
+    save(settingsKey, settings)
     setBusy(true)
     setError(null)
     try {
-      await onStart({ category, names: distinct(ready), settings })
+      await onStart({ category, names: distinct(ready), settings, ...(solo ? { bot: level } : {}) })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start the game.')
       setBusy(false)
@@ -80,26 +87,34 @@ export function LocalSetup({ onBack, onStart }: { onBack: () => void; onStart: (
   return (
     <main className="setup">
       <button type="button" className="link" onClick={onBack}><Back size={18} /> Main menu</button>
-      <h1>Same screen</h1>
+      <h1>{solo ? 'Solo' : 'Same screen'}</h1>
       <form className="panel setup-panel" onSubmit={(e) => { e.preventDefault(); void start() }}>
-        <div className="setup-players">
+        <div className={`setup-players ${solo ? 'setup-solo' : ''}`}>
           {names.map((name, i) => (
             <div key={i} className="setup-player">
               <Avatar seat={i as Seat} />
               <NameField
-                id={`p${i + 1}`} label={`Player ${i + 1}${i === 0 ? ' (starts)' : ''}`} value={name} error={checked && !chosen[i]} onChange={(v) => change(i, v)}
+                id={`p${i + 1}`} label={solo ? 'Your name' : `Player ${i + 1}${i === 0 ? ' (starts)' : ''}`} value={name} error={checked && !chosen[i]} onChange={(v) => change(i, v)}
                 onRemove={i >= MIN_PLAYERS ? () => setNames((all) => all.filter((_, at) => at !== i)) : undefined}
               />
             </div>
           ))}
-          {names.length < MAX_PLAYERS && (
+          {solo && (
+            <fieldset className="choice levels">
+              <legend>The computer</legend>
+              {LEVELS.map((l) => (
+                <label key={l} className={l === level ? 'on' : ''}><input type="radio" name="level" checked={l === level} onChange={() => setLevel(l)} /><strong>{LEVEL_NAMES[l]}</strong><small>{BOTS[l].blurb}</small></label>
+              ))}
+            </fieldset>
+          )}
+          {!solo && names.length < MAX_PLAYERS && (
             <button type="button" className="add-player" onClick={() => { setChecked(false); setNames((all) => [...all, NOBODY]) }}><Plus size={22} /> Add player {names.length + 1}</button>
           )}
         </div>
         <CategoryPicker value={category} onChange={setCategory} disabled={busy} />
-        <SettingsPanel value={settings} onChange={setSettings} />
+        <SettingsPanel value={settings} onChange={setSettings} solo={solo} />
         {error && <p className="field-error" role="alert">{error}</p>}
-        <button type="submit" className="button primary big" disabled={busy}>{busy ? `Loading ${CATEGORY_INFO[category].many}…` : 'Start game'}</button>
+        <button type="submit" className="button primary big" disabled={busy}>{busy ? (category === SURPRISE ? 'Loading…' : `Loading ${CATEGORY_INFO[category].many}…`) : 'Start game'}</button>
         <OfflineNote />
       </form>
     </main>

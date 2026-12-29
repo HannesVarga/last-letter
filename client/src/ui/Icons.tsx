@@ -1,5 +1,5 @@
 import type { ReactNode, SVGProps } from 'react'
-import type { Category } from '../../../shared/pack.ts'
+import type { Category, Choice } from '../../../shared/pack.ts'
 import type { ChaosId } from '../../../shared/settings.ts'
 
 /** One drawing style for every icon: 24px grid, chunky round strokes. */
@@ -15,6 +15,8 @@ function icon(children: ReactNode) {
 
 export const Globe = icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3.800 6 3.800 9s-.8 6-3.800 9c-3-3-3.800-6-3.800-9S9 6 12 3Z" /></>)
 export const Monitor = icon(<><rect x="3" y="4" width="18" height="12" rx="2.500" /><path d="M12 16v4M8 20h8" /></>)
+export const Robot = icon(<><rect x="4" y="8" width="16" height="12" rx="3.500" /><path d="M12 8V4M9 13v1.500M15 13v1.500M1.800 12.500v3M22.200 12.500v3" /><circle cx="12" cy="3.300" r="0.600" /></>)
+export const Search = icon(<><circle cx="10.500" cy="10.500" r="6.500" /><path d="m15.500 15.500 5 5" /></>)
 export const Arrow = icon(<path d="M4 12h15M13 6l6 6-6 6" />)
 export const Back = icon(<path d="M20 12H5M11 6l-6 6 6 6" />)
 export const SoundOn = icon(<><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500H4Z" /><path d="M15.500 9.200a4 4 0 0 1 0 5.600M18.300 6.500a8 8 0 0 1 0 11" /></>)
@@ -43,9 +45,12 @@ const Landmark = icon(<path d="M4 9.500 12 4l8 5.500H4ZM6.500 10v7M10.200 10v7M1
 const Note = icon(<><circle cx="7" cy="17.500" r="2.800" /><circle cx="17" cy="15.500" r="2.800" /><path d="M9.800 17.500V6.500l10-2v11" /></>)
 const Mic = icon(<><rect x="8.800" y="3" width="6.400" height="11" rx="3.200" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3M8.500 21h7" /></>)
 
+const Surprise = icon(<><path d="M4.500 11v9.500h15V11M3 7.500h18V11H3V7.500Z" /><path d="M9.800 14.800a2.300 2.300 0 1 1 3.300 1.200c-.7.300-1.100.600-1.100 1.200" transform="translate(0 -1)" /><path d="M12 7.500C10.500 3 5.500 3.500 6.800 6.200c.5 1 2.200 1.300 5.200 1.300 3 0 4.700-.3 5.200-1.300C18.500 3.500 13.500 3 12 7.500Z" /></>)
+
 export const CATEGORY_ICONS: Record<Category, ReturnType<typeof icon>> = {
   footballers: Ball, actors: Masks, movies: Film, countries: Pin, capitals: Landmark, songs: Note, artists: Mic,
 }
+export const CHOICE_ICONS: Record<Choice, ReturnType<typeof icon>> = { ...CATEGORY_ICONS, surprise: Surprise }
 
 export const Heart = icon(<path d="M12 20C6.500 16 3.500 12.800 3.500 9.200A4.400 4.400 0 0 1 12 7.600a4.400 4.400 0 0 1 8.500 1.600C20.500 12.800 17.500 16 12 20Z" />)
 export const Wheel = icon(<><circle cx="12" cy="12" r="9" /><path d="M12 3v18M3 12h18M5.700 5.700l12.600 12.600M18.300 5.700 5.700 18.300" strokeWidth={1.800} /></>)

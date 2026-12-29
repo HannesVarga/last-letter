@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { PROOF_MS, READ_MS, SPIN_MS, type GameOptions } from '../shared/engine.ts'
 import type { PackEntry } from '../shared/pack.ts'
-import { CHAOS, CLASSIC, cleanSettings, settingsSummary, type ChaosId, type Settings } from '../shared/settings.ts'
+import { CHAOS, CLASSIC, cleanSettings, PRESETS, sameSettings, settingsSummary, type ChaosId, type Settings } from '../shared/settings.ts'
 import { play, realBook, tinyBook } from './helpers.ts'
 
 const names = ['Sweden', 'Norway', 'Yemen', 'Nepal', 'Laos', 'Spain', 'Niger', 'Romania', 'Angola', 'Austria', 'Albania', 'Armenia', 'Denmark', 'Kenya', 'Netherlands', 'Oman', 'Peru', 'Uruguay']
@@ -20,26 +20,31 @@ describe('settings', () => {
   test('odd values fall back to the classic rules', () => {
     assert.deepEqual(cleanSettings(null), CLASSIC)
     assert.deepEqual(cleanSettings({ time: 3, lives: '2', helps: -1, chaos: 99, prove: 'no', wheel: ['nonsense'] }), CLASSIC)
-    assert.deepEqual(cleanSettings({ time: 30, lives: 3, helps: 0, chaos: 2, prove: false, wheel: ['dip', 'bomb', 'bomb'] }), { time: 30, lives: 3, helps: 0, chaos: 2, prove: false, wheel: ['bomb', 'dip'] })
+    assert.equal(cleanSettings({ speedup: true }).speedup, false, 'needs a time limit')
+    assert.deepEqual(cleanSettings({ time: 30, speedup: true, lives: 3, helps: 0, chaos: 2, prove: false, wheel: ['dip', 'bomb', 'bomb'] }), { time: 30, speedup: true, lives: 3, helps: 0, chaos: 2, prove: false, wheel: ['bomb', 'dip'] })
     assert.deepEqual(settingsSummary(CLASSIC), ['No time limit'])
+  })
+
+  test('presets survive being saved and are told apart', () => {
+    for (const a of PRESETS) for (const b of PRESETS) assert.equal(sameSettings(cleanSettings(JSON.parse(JSON.stringify(a.settings))), b.settings), a === b, `${a.id} and ${b.id}`)
   })
 
   test('a time limit runs from the first answer and starts afresh each turn', () => {
     const g = game({ time: 15 })
-    assert.deepEqual(g.v.timer, { left: 15_000, total: 15_000, paused: false, penalty: false })
+    assert.deepEqual(g.v.timer, { left: 15_000, total: 15_000, paused: false, penalty: false, quiet: false })
     g.wait(9_000)
     g.say('Sweden')
     assert.equal(g.v.timer!.left, 15_000)
     assert.equal(g.v.chain[0].ms, 9_000)
     g.wait(15_000)
-    assert.deepEqual(g.v.result, { winner: 0, loser: 1, reason: 'timeout' })
+    assert.deepEqual([g.v.turn, g.v.backup], [0, { seat: 1, reason: 'timeout' }])
   })
 
   test('three misses cut a long clock to ten seconds and leave a short one alone', () => {
     const long = game({ time: 60 })
     for (const t of ['Qwerty one', 'Qwerty two']) long.say(t)
     assert.match(long.v.notice!.text, /down to 10 seconds/)
-    assert.deepEqual(long.say('Qwerty three').timer, { left: 10_000, total: 10_000, paused: false, penalty: true })
+    assert.deepEqual(long.say('Qwerty three').timer, { left: 10_000, total: 10_000, paused: false, penalty: true, quiet: false })
     const short = game({ time: 20 })
     short.wait(13_000)
     for (const t of ['Qwerty one', 'Qwerty two', 'Qwerty three']) short.say(t)
@@ -54,7 +59,8 @@ describe('settings', () => {
     assert.match(g.v.notice!.text, /Bo ran out of time and loses a life\. Ada, the letter is still N/)
     g.say('Norway')
     g.wait(10_000)
-    assert.deepEqual(g.v.result, { winner: 0, loser: 1, reason: 'timeout' })
+    g.say('Yemen')
+    assert.deepEqual(g.v.result, { winner: 0, loser: 1, reason: 'timeout', backed: 'Yemen' })
   })
 
   test('when nobody can answer, the letter changes', () => {
@@ -90,7 +96,7 @@ describe('settings', () => {
   test('without votes, only known answers count', () => {
     const g = game({ prove: false })
     g.say('Elbonia')
-    assert.equal(g.act({ type: 'propose', kind: 'niche', proof: 'Mudville' }).ok, false)
+    assert.equal(g.act({ type: 'propose', proof: 'Mudville' }).ok, false)
     assert.equal(g.act({ type: 'prove', open: true }).ok, false)
     const artists = play(tinyBook('artists', [['A1', 'Nobody Known', 1, 0, { sp: 'x' }]]), { settings: { prove: false } })
     assert.match(artists.say('Nobody Known').notice!.text, /doesn’t count/)
@@ -109,7 +115,7 @@ describe('settings', () => {
     g.act({ type: 'prove', open: true })
     assert.equal(g.v.phase, 'play', 'no second break')
     g.wait(5_000)
-    assert.equal(g.act({ type: 'propose', kind: 'niche', proof: 'Mudville' }).ok, true)
+    assert.equal(g.act({ type: 'propose', proof: 'Mudville' }).ok, true)
     g.act({ type: 'review', accept: false }, 1)
     assert.equal(g.v.timer!.left, 1_000)
 
@@ -178,7 +184,7 @@ describe('chaos wheel', () => {
     const g = chaos('bomb')
     g.wait(10_000)
     g.say('Elbonia')
-    g.act({ type: 'propose', kind: 'niche', proof: 'Mudville' })
+    g.act({ type: 'propose', proof: 'Mudville' })
     g.wait(50_000)
     g.act({ type: 'review', accept: true }, 1)
     assert.deepEqual([g.v.phase, g.v.turn], ['play', 1])
@@ -228,7 +234,7 @@ describe('chaos wheel', () => {
   test('the others cannot approve an answer that breaks the rule', () => {
     const g = chaos('long')
     g.say('Elboni')
-    assert.match((g.act({ type: 'propose', kind: 'niche', proof: 'Mudville' }) as { error: string }).error, /Too short/)
+    assert.match((g.act({ type: 'propose', proof: 'Mudville' }) as { error: string }).error, /Too short/)
   })
 
   test('letters that no answer fits are replaced, and a rule nothing fits is dropped', () => {

@@ -10,7 +10,7 @@ import { cleanCode, cleanName, type ClientEvents, type JoinReply, type ServerEve
 import { artwork } from './artwork.ts'
 import { Limiter } from './limits.ts'
 import { loadBook, manifest, packFile } from './packs.ts'
-import { Rooms } from './rooms.ts'
+import { Rooms, type RoomHooks } from './rooms.ts'
 
 interface SocketData {
   code?: string
@@ -28,13 +28,15 @@ function visitor(headers: IncomingHttpHeaders, direct: string): string {
 
 const isCategory = (value: unknown): value is Category => CATEGORIES.includes(value as Category)
 
-export function createApp(options: { reconnectMs?: number } = {}): HttpServer {
+export function createApp(options: Pick<RoomHooks, 'reconnectMs' | 'first'> = {}): HttpServer {
   const app = express()
   app.disable('x-powered-by')
 
   const lookups = new Limiter(60, 4)
   const messages = new Limiter(40, 8)
   const joins = new Limiter(15, 0.25)
+  /** Typing and reactions, kept apart so they never use up someone's answers. */
+  const drafts = new Limiter(20, 5)
 
   app.use((_req, res, next) => {
     res.set({
@@ -105,12 +107,14 @@ export function createApp(options: { reconnectMs?: number } = {}): HttpServer {
   const rooms = new Rooms({
     book: loadBook,
     send: (connection, view) => io.to(connection).emit('room', view),
+    typing: (connection) => io.to(connection).emit('typing'),
+    react: (connection, place, reaction) => io.to(connection).emit('reaction', place, reaction),
     close: (connection, reason) => io.to(connection).emit('closed', reason),
-    reconnectMs: options.reconnectMs,
+    ...options,
   })
   const sweeper = setInterval(() => {
     rooms.sweep()
-    for (const l of [lookups, messages, joins]) l.sweep()
+    for (const l of [lookups, messages, joins, drafts]) l.sweep()
   }, 60_000)
   http.on('close', () => clearInterval(sweeper))
 
@@ -170,6 +174,10 @@ export function createApp(options: { reconnectMs?: number } = {}): HttpServer {
     socket.on('settings', (settings, reply) => guard<Reply>(reply, messages, socket.id, inRoom((r) => r.setSettings(socket.id, settings))))
     socket.on('start', (reply) => guard<Reply>(reply, messages, socket.id, inRoom((r) => r.start(socket.id))))
     socket.on('lobby', (reply) => guard<Reply>(reply, messages, socket.id, inRoom((r) => r.toLobby(socket.id))))
+    socket.on('rematch', (reply) => guard<Reply>(reply, messages, socket.id, inRoom((r) => r.askRematch(socket.id))))
+    // These need no answer, so whatever is odd or too much is simply dropped.
+    socket.on('draft', (text) => { if (typeof text === 'string' && drafts.allow(socket.id)) room()?.draft(socket.id, text) })
+    socket.on('react', (reaction) => { if (drafts.allow(socket.id)) room()?.react(socket.id, reaction) })
     socket.on('act', (action, reply) => guard<Reply>(reply, messages, socket.id, inRoom((r) => {
       if (!action || typeof action !== 'object') return { ok: false, error: 'Unknown action.' }
       if (action.type === 'submit' && typeof action.text !== 'string') return { ok: false, error: 'Unknown action.' }

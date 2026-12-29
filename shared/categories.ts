@@ -1,4 +1,4 @@
-import type { Category } from './pack.ts'
+import type { Category, Choice } from './pack.ts'
 
 export interface CategoryInfo {
   id: Category
@@ -47,4 +47,10 @@ export const CATEGORY_INFO: Record<Category, CategoryInfo> = {
     blurb: '50,000+ monthly Spotify listeners',
     proof: { label: 'One of their songs or albums', placeholder: 'e.g. Dancing On My Own' },
   },
+}
+
+/** What the category picker shows for each choice. */
+export const CHOICE_INFO: Record<Choice, { label: string; blurb: string }> = {
+  ...CATEGORY_INFO,
+  surprise: { label: 'Surprise me', blurb: 'Another random one every game' },
 }

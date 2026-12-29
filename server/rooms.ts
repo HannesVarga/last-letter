@@ -1,9 +1,9 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import type { AnswerBook } from '../shared/answers.ts'
 import { Game, MAX_PLAYERS, MIN_PLAYERS, WATCHING, type Action, type Reply, type Seat } from '../shared/engine.ts'
-import { CATEGORIES, type Category } from '../shared/pack.ts'
+import { CATEGORIES, SURPRISE, type Category, type Choice } from '../shared/pack.ts'
 import { CLASSIC, cleanSettings, DETOURS, type Settings } from '../shared/settings.ts'
-import { CODE_ALPHABET, CODE_LENGTH, RECONNECT_MS, type RoomView, type Ticket } from '../shared/protocol.ts'
+import { CODE_ALPHABET, CODE_LENGTH, REACTION_MS, REACTIONS, RECONNECT_MS, type RoomView, type Ticket } from '../shared/protocol.ts'
 
 interface Player {
   name: string
@@ -13,6 +13,10 @@ interface Player {
   /** Seat in the current game, or null for someone who joined after it started. */
   seat: Seat | null
   watching: boolean
+  wins: number
+  /** Wants another game. */
+  rematch: boolean
+  reactedAt: number
 }
 
 const OK: Reply = { ok: true }
@@ -23,7 +27,11 @@ export interface RoomHooks {
   /** Sends the room to one connection. */
   send: (connection: string, view: RoomView) => void
   close: (connection: string, reason: string) => void
+  typing: (connection: string) => void
+  react: (connection: string, place: Seat, reaction: number) => void
   reconnectMs?: number
+  /** For tests: the first letter, or null to let the first player choose. */
+  first?: string | null
 }
 
 export class Room {
@@ -32,10 +40,15 @@ export class Room {
   private readonly hooks: RoomHooks
   /** Everyone in the room. The first one is the host. */
   private players: Player[] = []
-  private category: Category = 'footballers'
+  private category: Choice = 'footballers'
+  /** What the last surprise was, so the next one is different. */
+  private lastDrawn: Category | null = null
   private settings: Settings = CLASSIC
   private starter: Seat = 0
   private game: Game | null = null
+  /** Whether the winner of this game already got their point. */
+  private counted = false
+  private typedAt = 0
   private starting = false
   private abandonedBy: string | null = null
   private timer: NodeJS.Timeout | null = null
@@ -59,7 +72,7 @@ export class Room {
       ? free([name, ...numbers.slice(1).map((n) => `${name.slice(0, 16)} ${n}`)])
       : free([...numbers.slice(this.players.length), ...numbers].map((n) => `Guest ${n}`))
     const token = randomBytes(18).toString('base64url')
-    this.players.push({ name: shown, token, connection, dropTimer: null, seat: null, watching: !!this.game && !this.game.over })
+    this.players.push({ name: shown, token, connection, dropTimer: null, seat: null, watching: !!this.game && !this.game.over, wins: 0, rematch: false, reactedAt: 0 })
     this.abandonedBy = null
     this.broadcast()
     return { code: this.code, token }
@@ -94,10 +107,10 @@ export class Room {
   setCategory(connection: string, category: unknown): Reply {
     if (!this.isHost(connection)) return no('Only the host picks the category.')
     if (this.game && !this.game.over) return no('The game has already started.')
-    if (!CATEGORIES.includes(category as Category)) return no('Unknown category.')
-    this.category = category as Category
+    if (category !== SURPRISE && !CATEGORIES.includes(category as Category)) return no('Unknown category.')
+    this.category = category as Choice
     // Load it now, so the game starts without a wait.
-    void this.hooks.book(this.category).catch(() => {})
+    if (this.category !== SURPRISE) void this.hooks.book(this.category).catch(() => {})
     this.broadcast()
     return OK
   }
@@ -117,10 +130,14 @@ export class Room {
     this.starting = true
     try {
       const { settings } = this
-      const [book, ...detours] = await Promise.all([this.category, ...(settings.chaos ? DETOURS : [])].map(this.hooks.book))
+      const others = CATEGORIES.filter((c) => c !== this.lastDrawn)
+      const category = this.category === SURPRISE ? others[randomInt(others.length)] : this.category
+      this.lastDrawn = category
+      const [book, ...detours] = await Promise.all([category, ...(settings.chaos ? DETOURS : [])].map(this.hooks.book))
       if (this.players.length < MIN_PLAYERS) return no('Everyone else left.')
-      this.players.forEach((p, i) => Object.assign(p, { seat: i, watching: false }))
-      this.game = new Game(book, { mode: 'online', names: this.players.map((p) => p.name), starter: this.starter, settings, detours })
+      this.players.forEach((p, i) => Object.assign(p, { seat: i, watching: false, rematch: false }))
+      this.counted = false
+      this.game = new Game(book, { mode: 'online', names: this.players.map((p) => p.name), starter: this.starter, settings, detours, first: this.hooks.first })
       this.starter = ((this.starter + 1) % this.players.length) as Seat
       this.abandonedBy = null
     } finally {
@@ -138,6 +155,37 @@ export class Room {
     const reply = this.game.act(player.seat, action)
     this.broadcast()
     return reply
+  }
+
+  /** Remembers what the player on turn has typed so far, and lets the others know that they are typing. */
+  draft(connection: string, text: string) {
+    const player = this.find(connection)
+    if (!player || player.seat === null || !this.game || this.game.over || this.game.view(null).turn !== player.seat) return
+    this.game.act(player.seat, { type: 'draft', text })
+    const now = Date.now()
+    if (!text || now - this.typedAt < 900) return
+    this.typedAt = now
+    for (const p of this.players) if (p !== player && p.connection) this.hooks.typing(p.connection)
+  }
+
+  react(connection: string, reaction: unknown) {
+    const player = this.find(connection)
+    if (!player || !this.game || !Number.isInteger(reaction) || !(REACTIONS[reaction as number])) return
+    const now = Date.now()
+    if (now - player.reactedAt < REACTION_MS) return
+    player.reactedAt = now
+    const place = this.players.indexOf(player) as Seat
+    for (const p of this.players) if (p.connection) this.hooks.react(p.connection, place, reaction as number)
+  }
+
+  /** Tells the host that this player would like another game. */
+  askRematch(connection: string): Reply {
+    const player = this.find(connection)
+    if (!player) return no('You are not in this room.')
+    if (!this.game?.over) return no('The game is still running.')
+    player.rematch = true
+    this.broadcast()
+    return OK
   }
 
   /** Back to the lobby after a finished game. */
@@ -168,7 +216,7 @@ export class Room {
 
   private endGame() {
     this.game = null
-    for (const p of this.players) Object.assign(p, { seat: null, watching: false })
+    for (const p of this.players) Object.assign(p, { seat: null, watching: false, rematch: false })
   }
 
   private remove(player: Player) {
@@ -190,8 +238,18 @@ export class Room {
     this.broadcast()
   }
 
+  /** The winner gets one point, however often the result is sent. */
+  private count() {
+    const result = this.game?.view(null).result
+    if (!result || this.counted) return
+    this.counted = true
+    const winner = this.players.find((p) => p.seat === result.winner)
+    if (winner) winner.wins++
+  }
+
   private broadcast() {
     this.touched = Date.now()
+    this.count()
     this.schedule()
     this.players.forEach((p, i) => {
       if (p.connection) this.hooks.send(p.connection, this.view(p, i as Seat))
@@ -224,6 +282,9 @@ export class Room {
       game: shown?.view(player.seat ?? WATCHING) ?? null,
       playing: player.seat,
       away: this.players.flatMap((p) => (p.seat !== null && !p.connection ? [p.seat] : [])),
+      wins: this.players.map((p) => p.wins),
+      rematch: this.players.map((p) => p.rematch),
+      seats: this.players.map((p) => p.seat),
       abandonedBy: this.abandonedBy,
     }
   }

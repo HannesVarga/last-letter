@@ -72,6 +72,19 @@ export async function getBook(category: Category): Promise<AnswerBook> {
   return book
 }
 
+/** Any category but the last one. Offline, it settles for one that is saved on this device. */
+export async function getSurprise(last: Category | null): Promise<AnswerBook> {
+  const left = CATEGORIES.filter((c) => c !== last)
+  for (;;) {
+    const [category] = left.splice(Math.floor(Math.random() * left.length), 1)
+    try {
+      return await getBook(category)
+    } catch (e) {
+      if (!left.length) throw e
+    }
+  }
+}
+
 const small = new Map<Category, AnswerBook>()
 
 /** The categories a chaos detour can lead to. Without a connection there may be none, and then the wheel leaves detours out. */

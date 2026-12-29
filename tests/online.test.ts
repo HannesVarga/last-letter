@@ -7,7 +7,7 @@ import type { ClientEvents, JoinReply, RoomView, ServerEvents, Ticket } from '..
 
 process.env.CACHE_DB = ':memory:'
 const { createApp } = await import('../server/app.ts')
-const http = createApp({ reconnectMs: 400 })
+const http = createApp({ reconnectMs: 400, first: null })
 let url = ''
 const open: Client[] = []
 
@@ -26,12 +26,16 @@ class Client {
   readonly socket: Socket<ServerEvents, ClientEvents>
   room!: RoomView
   closed = ''
+  typing = 0
+  reactions: [number, number][] = []
   private waiting: (() => void)[] = []
 
   constructor() {
     // Each client gets its own address, so tests do not share a rate limit.
     this.socket = io(url, { transports: ['websocket'], forceNew: true, reconnection: false, extraHeaders: { 'x-forwarded-for': `10.0.0.${++visitor}` } })
     this.socket.on('room', (r) => { this.room = r; this.wake() })
+    this.socket.on('typing', () => { this.typing++; this.wake() })
+    this.socket.on('reaction', (place, n) => { this.reactions.push([place, n]); this.wake() })
     this.socket.on('closed', (reason) => { this.closed = reason; this.wake() })
     open.push(this)
   }
@@ -49,6 +53,7 @@ class Client {
   start = () => new Promise<Reply>((r) => this.socket.emit('start', r))
   pick = (c: string) => new Promise<Reply>((r) => this.socket.emit('category', c as never, r))
   set = (s: unknown) => new Promise<Reply>((r) => this.socket.emit('settings', s as never, r))
+  rematch = () => new Promise<Reply>((r) => this.socket.emit('rematch', r))
   lobby = () => new Promise<Reply>((r) => this.socket.emit('lobby', r))
   act = (a: Action) => new Promise<Reply>((r) => this.socket.emit('act', a, r))
 }
@@ -97,24 +102,37 @@ describe('rooms', () => {
     assert.equal(b.room.game!.chain[0].text, 'Sverige')
     assert.equal(b.room.game!.letter, 'E')
     await b.act({ type: 'submit', text: 'Elbonia' })
-    await b.act({ type: 'propose', kind: 'niche', proof: 'Mudville' })
+    await b.act({ type: 'propose', proof: 'Mudville' })
     await a.until(() => a.room.game!.phase === 'review')
     assert.equal(a.room.game!.proposal!.proof, 'Mudville')
     assert.equal((await b.act({ type: 'review', accept: true })).ok, false, 'cannot approve your own answer')
     await a.act({ type: 'review', accept: true })
     await b.until(() => b.room.game!.chain.length === 2)
     await a.act({ type: 'give-up' })
-    await b.until(() => b.room.game!.phase === 'over')
-    assert.deepEqual(b.room.game!.result, { winner: 1, loser: 0, reason: 'gave-up' })
+    await b.until(() => b.room.game!.backup)
+    assert.deepEqual([b.room.game!.turn, b.room.game!.letter, b.room.game!.missed], [1, 'A', null])
+    await b.act({ type: 'submit', text: 'Albania' })
+    await a.until(() => a.room.game!.phase === 'over')
+    assert.deepEqual(a.room.game!.result, { winner: 1, loser: 0, reason: 'gave-up', backed: 'Albania' })
+    assert.equal(a.room.game!.missed!.answers.length, 3)
     await b.lobby()
     await a.until(() => a.room.game === null)
     assert.equal(a.room.starter, 1, 'the other player starts the rematch')
   })
 
   test('both players see the same countdown, and the server ends the game', async () => {
+    // Meanwhile, at another table: what is typed when the countdown ends still counts.
+    const late = pair().then(async ({ a, b }) => {
+      for (const t of ['Zzz one', 'Zzz two', 'Zzz three']) await a.act({ type: 'submit', text: t })
+      a.socket.emit('draft', 'swe')
+      a.socket.emit('draft', 'sweden')
+      b.socket.emit('draft', 'norway')
+      await b.until(() => b.room.game!.chain.length, 11_500)
+      assert.deepEqual([b.room.game!.chain[0].text, b.room.game!.turn], ['Sweden', 1])
+    })
     const { a, b } = await pair()
     for (const t of ['Zzz one', 'Zzz two', 'Zzz three']) await a.act({ type: 'submit', text: t })
-    await b.until(() => b.room.game!.timer)
+    await b.until(() => b.room.game!.timer && !b.room.game!.timer.quiet)
     const gap = Math.abs(a.room.game!.timer!.left - b.room.game!.timer!.left)
     assert.ok(gap < 50, `countdowns differ by ${gap} ms`)
     const started = Date.now()
@@ -122,6 +140,7 @@ describe('rooms', () => {
     const took = Date.now() - started
     assert.ok(took > 9_700 && took < 10_500, `ended after ${took} ms`)
     assert.equal(b.room.game!.result!.reason, 'timeout')
+    await late
   })
 
   test('a dropped player can return, and a missing one ends the game unrecorded', async () => {
@@ -169,7 +188,7 @@ describe('bigger rooms', () => {
     assert.deepEqual([a, b, c, d].map((p) => p.room.playing), [0, 1, 2, 3])
     await a.act({ type: 'submit', text: 'Sweden' })
     await b.act({ type: 'submit', text: 'Nowhereland' })
-    await b.act({ type: 'propose', kind: 'niche', proof: 'Song' })
+    await b.act({ type: 'propose', proof: 'Song' })
     await c.act({ type: 'review', accept: true })
     await d.until(() => d.room.game!.proposal?.voted.length === 1)
     await d.act({ type: 'review', accept: true })
@@ -181,8 +200,11 @@ describe('bigger rooms', () => {
     assert.equal((await c.act({ type: 'submit', text: 'Denmark' })).ok, false)
     await d.act({ type: 'give-up' })
     await a.act({ type: 'give-up' })
-    await c.until(() => c.room.game!.result)
-    assert.deepEqual(c.room.game!.result, { winner: 1, loser: 0, reason: 'gave-up' })
+    await b.until(() => b.room.game!.backup)
+    await b.act({ type: 'submit', text: 'Denmark' })
+    for (const p of [a, c, d]) await p.until(() => p.room.game!.result)
+    assert.deepEqual(c.room.game!.result, { winner: 1, loser: 0, reason: 'gave-up', backed: 'Denmark' })
+    assert.deepEqual([c, d, a].map((p) => p.room.game!.missed!.seat), [2, 3, 0], 'everyone sees their own letter')
     await c.lobby()
     await a.until(() => !a.room.game)
     assert.equal(a.room.starter, 1)
@@ -227,6 +249,59 @@ describe('bigger rooms', () => {
     await a.start()
     await late.until(() => late.room.playing === 2)
     assert.equal(late.room.game!.players.length, 3)
+  })
+})
+
+describe('company', () => {
+  test('wins add up, and guests can ask for a rematch', async () => {
+    const { a, b } = await pair()
+    assert.equal((await b.rematch()).ok, false, 'not during a game')
+    await a.act({ type: 'give-up' })
+    await b.until(() => b.room.game!.result)
+    assert.deepEqual([b.room.wins, b.room.seats, b.room.rematch], [[0, 1], [0, 1], [false, false]])
+    assert.deepEqual(await b.rematch(), { ok: true })
+    await a.until(() => a.room.rematch[1])
+    assert.deepEqual(a.room.wins, [0, 1], 'one point per game')
+    await a.start()
+    await b.until(() => !b.room.game!.result)
+    assert.equal(b.room.rematch[1], false)
+    await b.act({ type: 'give-up' })
+    await a.until(() => a.room.game!.result)
+    assert.deepEqual(a.room.wins, [1, 1])
+  })
+
+  test('the others see that someone is typing, but not what', async () => {
+    const { a, b } = await pair()
+    a.socket.emit('draft', 'Swe')
+    await b.until(() => b.typing)
+    b.socket.emit('draft', 'Nor')
+    a.socket.emit('draft', { nonsense: true } as never)
+    await a.act({ type: 'submit', text: 'Sweden' })
+    await b.until(() => b.room.game!.chain.length)
+    assert.deepEqual([a.typing, b.typing], [0, 1], 'only for the player on turn, and not to themselves')
+  })
+
+  test('reactions reach everyone, one at a time', async () => {
+    const { a, b } = await pair()
+    for (const n of [2, 3, 99, 'x', -1]) b.socket.emit('react', n as number)
+    await a.until(() => a.reactions.length)
+    await b.until(() => b.reactions.length)
+    await a.act({ type: 'submit', text: 'Sweden' })
+    assert.deepEqual([a.reactions, b.reactions], [[[1, 2]], [[1, 2]]])
+  })
+
+  test('a surprise is another category every time', async () => {
+    const { a, b } = await pair('surprise')
+    const seen = [a.room.game!.category]
+    for (let i = 0; i < 3; i++) {
+      await (i % 2 ? b : a).act({ type: 'give-up' })
+      await a.until(() => a.room.game!.result)
+      assert.deepEqual(await a.start(), { ok: true })
+      await a.until(() => !a.room.game!.result)
+      assert.notEqual(a.room.game!.category, seen.at(-1))
+      seen.push(a.room.game!.category)
+    }
+    assert.equal(b.room.category, 'surprise')
   })
 })
 

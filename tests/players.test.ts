@@ -29,7 +29,7 @@ describe('three and four players', () => {
     g.wait(10_000)
     assert.equal(g.v.phase, 'play')
     assert.deepEqual(g.v.players[1].out, { place: 3, reason: 'timeout' })
-    assert.deepEqual([g.v.turn, g.v.letter, g.v.misses, g.v.timer], [2, 'N', 0, null])
+    assert.deepEqual([g.v.turn, g.v.letter, g.v.misses, g.clock], [2, 'N', 0, null])
     assert.match(g.v.notice!.text, /Bo ran out of time and is out\. Cy, the letter is still N/)
     assert.equal(g.act({ type: 'submit', text: 'Norway' }, 1).ok, false, 'out means out')
     g.say('Norway')
@@ -61,7 +61,7 @@ describe('three and four players', () => {
   const proposed = (names: string[], options?: Partial<GameOptions>) => {
     const g = game(names, options)
     g.say('Elbonia')
-    assert.equal(g.act({ type: 'propose', kind: 'niche', proof: 'Mudville' }).ok, true)
+    assert.equal(g.act({ type: 'propose', proof: 'Mudville' }).ok, true)
     return g
   }
 
@@ -70,7 +70,7 @@ describe('three and four players', () => {
     yes.act({ type: 'review', accept: false }, 1)
     assert.equal(yes.v.phase, 'review')
     assert.deepEqual(yes.v.proposal!.voted, [1])
-    assert.deepEqual(Object.keys(yes.game.view(2).proposal!).sort(), ['by', 'kind', 'proof', 'suspicious', 'text', 'voted'], 'who voted is shown, not how')
+    assert.deepEqual(Object.keys(yes.game.view(2).proposal!).sort(), ['by', 'kind', 'proof', 'text', 'voted'], 'who voted is shown, not how')
     assert.equal(yes.act({ type: 'review', accept: false }, 1).ok, false, 'one vote each')
     yes.act({ type: 'review', accept: true }, 2)
     assert.equal(yes.v.chain.length, 1)
@@ -97,7 +97,7 @@ describe('three and four players', () => {
     g.act({ type: 'review', accept: false }, 1)
     g.act({ type: 'review', accept: false }, 2)
     g.say('Atlantis')
-    g.act({ type: 'propose', kind: 'niche', proof: 'Poseidon' })
+    g.act({ type: 'propose', proof: 'Poseidon' })
     assert.deepEqual(g.v.proposal!.voted, [])
     g.act({ type: 'review', accept: false }, 3)
     assert.equal(g.v.phase, 'review')

@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { CHAOS, CHAOS_INFO, CHOICES, CLASSIC, settingsSummary, type ChaosId, type Settings } from '../../../shared/settings.ts'
+import { CHAOS, CHAOS_INFO, CHOICES, PRESETS, sameSettings, settingsSummary, type ChaosId, type Settings } from '../../../shared/settings.ts'
 import { CHAOS_ICONS, Check } from './Icons.tsx'
 
 interface RowProps<T> {
@@ -33,9 +33,12 @@ const helps = CHOICES.helps.map((value) => ({ value, text: value ? String(value)
 const chaos = CHOICES.chaos.map((value) => ({ value, text: ['Off', 'Every round', '2 rounds', '3 rounds'][value] }))
 const prove = [{ value: true, text: 'Vote' }, { value: false, text: 'Don’t count' }]
 
-const isClassic = (s: Settings) => JSON.stringify(s) === JSON.stringify(CLASSIC)
+const speedup = [{ value: false, text: 'Steady' }, { value: true, text: 'Getting faster' }]
+const trust = [{ value: true, text: 'Trust me' }, { value: false, text: 'Don’t count' }]
 
-export function SettingsPanel({ value, onChange }: { value: Settings; onChange: (s: Settings) => void }) {
+/** A few ready-made games in one tap, and every detail behind them. */
+export function SettingsPanel({ value, onChange, solo = false }: { value: Settings; onChange: (s: Settings) => void; solo?: boolean }) {
+  const name = useId()
   const set = (change: Partial<Settings>) => onChange({ ...value, ...change })
   const toggle = (id: ChaosId) => {
     const wheel = CHAOS.filter((c) => (c === id) !== value.wheel.includes(c))
@@ -43,11 +46,19 @@ export function SettingsPanel({ value, onChange }: { value: Settings; onChange: 
   }
   return (
     <section className="settings" aria-label="Game settings">
-      <header>
-        <h2>Game settings</h2>
-        {!isClassic(value) && <button type="button" className="link" onClick={() => onChange(CLASSIC)}>Back to classic rules</button>}
-      </header>
+      <fieldset className="presets">
+        <legend>Game settings</legend>
+        {PRESETS.map((p) => {
+          const on = sameSettings(p.settings, value)
+          return <label key={p.id} className={on ? 'on' : ''}><input type="radio" name={name} checked={on} onChange={() => onChange(p.settings)} /><strong>{p.name}</strong><small>{p.blurb}</small></label>
+        })}
+      </fieldset>
+      {!PRESETS.some((p) => sameSettings(p.settings, value)) && <SettingsTags value={value} />}
+      <details className="fine-tune">
+        <summary>Change the details</summary>
+        <div>
       <Row label="Time per answer" hint={value.time ? (value.lives > 1 ? 'Too slow costs a life' : 'Too slow and you’re out') : 'Only three misses start a timer'} value={value.time} options={times} onChange={(time) => set({ time })} />
+      {value.time > 0 && <Row label="Clock" hint={value.speedup ? 'A tenth less after every five answers' : 'The same time for every answer'} value={value.speedup} options={speedup} onChange={(on) => set({ speedup: on })} />}
       <Row label="Chaos wheel" hint={value.chaos ? 'Spins at the start, then again and again' : 'Spins up a new special rule'} value={value.chaos} options={chaos} onChange={(n) => set({ chaos: n })} />
       {value.chaos > 0 && (
         <details className="modes-list">
@@ -69,7 +80,9 @@ export function SettingsPanel({ value, onChange }: { value: Settings; onChange: 
       )}
       <Row label="Lives" hint={value.lives > 1 ? 'Running out of time costs one' : 'One mistake and you’re out'} value={value.lives} options={lives} onChange={(n) => set({ lives: n })} />
       <Row label="Skips and random letters" hint="How many of each per player" value={value.helps} options={helps} onChange={(n) => set({ helps: n })} />
-      <Row label="Unknown answers" hint={value.prove ? 'Back them up and the others decide' : 'Only answers in our database'} value={value.prove} options={prove} onChange={(on) => set({ prove: on })} />
+      <Row label="Unknown answers" hint={!value.prove ? 'Only answers in our database' : solo ? 'You decide whether they count' : 'Prove them and the others decide'} value={value.prove} options={solo ? trust : prove} onChange={(on) => set({ prove: on })} />
+        </div>
+      </details>
     </section>
   )
 }

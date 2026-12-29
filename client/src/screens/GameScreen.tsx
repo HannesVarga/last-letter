@@ -6,28 +6,30 @@ import type { Session } from '../lib/session.ts'
 import { sound } from '../lib/sound.ts'
 import { Art } from '../ui/Art.tsx'
 import { Avatar } from '../ui/Avatars.tsx'
-import { detail, Linked, listNames } from '../ui/bits.tsx'
+import { detail, faceOf, Linked, listNames, Reactions, useClock } from '../ui/bits.tsx'
 import { Confirm } from '../ui/Dialog.tsx'
-import { CATEGORY_ICONS, CHAOS_ICONS, Check, Dice, Flag, Heart, Skip, Sparkle, Wheel } from '../ui/Icons.tsx'
+import { CATEGORY_ICONS, CHAOS_ICONS, Dice, Flag, Heart, Skip, Sparkle, Wheel } from '../ui/Icons.tsx'
 import { NeonRing } from '../ui/NeonRing.tsx'
 import { ChoosePopup, ProvePopup, ReviewPopup } from './Popups.tsx'
 import { SpinPopup } from './Spin.tsx'
 
-function PlayerCard({ view, seat, you, away }: { view: GameView; seat: Seat; you: Session['you']; away: boolean }) {
+function PlayerCard({ session: { view, you, typing, reactions }, seat, away }: { session: Session; seat: Seat; away: boolean }) {
   const p = view.players[seat]
   const active = view.turn === seat
   const reviewing = view.proposal && view.proposal.by !== seat && !view.proposal.voted.includes(seat)
-  const status = p.out ? 'Out' : away ? 'Reconnecting…' : reviewing ? 'Deciding' : active ? (view.phase === 'prove' ? 'Proving it' : 'Playing') : 'Waiting'
-  const { lives, helps, prove } = view.settings
+  const busy = view.phase === 'prove' ? 'Proving it' : typing ? 'Typing…' : view.backup ? 'Backing it up' : p.bot ? 'Thinking' : 'Playing'
+  const status = p.out ? 'Out' : away ? 'Reconnecting…' : reviewing ? 'Deciding' : active ? busy : view.backup?.seat === seat ? 'At risk' : 'Waiting'
+  const { lives, helps } = view.settings
+  const reaction = reactions?.list.findLast((r) => r.seat === seat)
   const tokens = [
     { show: helps > 0 || p.skips > 0, left: p.skips, name: 'Skip turn', Icon: Skip },
     { show: helps > 0 || p.letters > 0, left: p.letters, name: 'Random letter', Icon: Dice },
-    { show: prove, left: p.correctionUsed ? 0 : 1, name: 'Spelling correction', Icon: Check },
   ].filter((t) => t.show)
   return (
-    <section className={`player player-${seat} ${active ? 'active' : ''} ${p.out ? 'out' : ''}`} aria-label={`${p.name}: ${status}`}>
+    <section className={`player player-${seat} ${p.bot ? 'player-bot' : ''} ${active ? 'active' : ''} ${p.out ? 'out' : ''} ${view.backup?.seat === seat ? 'at-risk' : ''}`} aria-label={`${p.name}: ${status}`}>
       <span className="face">
-        <Avatar seat={seat} />
+        <Avatar seat={faceOf(view, seat)} />
+        {reaction && <b key={reaction.id} className="bubble">{reaction.emoji}</b>}
         {lives > 1 && !p.out && <b className="hearts" title={`${p.lives} ${p.lives === 1 ? 'life' : 'lives'} left`}><Heart size={13} fill="currentColor" /><span aria-hidden="true">{p.lives}</span><span className="sr">{p.lives} {p.lives === 1 ? 'life' : 'lives'} left</span></b>}
       </span>
       <div>
@@ -52,11 +54,11 @@ export function Chain({ view }: { view: GameView }) {
       <span className="n">{e.n}</span>
       <Art category={e.category ?? view.category} id={e.id} name={e.text} country={e.country} size="thumb" />
       <div>
-        <strong>{e.text}</strong>
-        <small>{[detail(e), e.corrected ? `corrected from “${e.corrected}”` : e.approved ? `approved by ${view.players.length > 2 ? 'the others' : 'opponent'}` : ''].filter(Boolean).join(' · ')}</small>
+        <strong>{e.text}{e.rare && <b className="rare">Deep cut</b>}</strong>
+        <small>{[detail(e), e.corrected ? `corrected from “${e.corrected}”` : e.approved ? (view.mode === 'solo' ? 'on your word' : `approved by ${view.players.length > 2 ? 'the others' : 'opponent'}`) : ''].filter(Boolean).join(' · ')}</small>
       </div>
-      <span className={`who who-${e.player}`}>{view.players[e.player].name}</span>
-      <span className="last" title={e.rerolled ? `No answers left on ${e.last}` : `Next letter: ${e.last}`}>{e.rerolled ? <><s>{e.last}</s>{e.rerolled}</> : e.last}</span>
+      <span className={`who who-${faceOf(view, e.player)}`}>{view.players[e.player].name}</span>
+      <span className="last" title={e.rerolled ? `${e.last} was replaced` : `Next letter: ${e.last}`}>{e.rerolled ? <><s>{e.last}</s>{e.rerolled}</> : e.last}</span>
     </li>
   )
   return (
@@ -101,7 +103,8 @@ function RuleBanner({ view }: { view: GameView }) {
 }
 
 export function GameScreen({ session, lost = false, away = [] }: { session: Session; lost?: boolean; away?: Seat[] }) {
-  const { view, you, act, at } = session
+  const { view, you, act, at, typing } = session
+  const clock = useClock(session)
   const input = useRef<HTMLInputElement>(null)
   const [text, setText] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
@@ -151,8 +154,24 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
     input.current?.select()
   }
 
-  const heading = you === null ? `${player.name}’s turn` : mine ? 'Your turn' : `${player.name} is ${view.phase === 'prove' ? 'writing a proof' : 'thinking'}`
+  const { backup } = view
+  const doing = view.phase === 'prove' ? 'is writing a proof' : typing ? 'is typing…' : backup ? 'has to back it up' : 'is thinking'
+  const heading = !mine ? `${player.name} ${doing}` : backup ? (you === null ? `${player.name}, back it up` : 'Back it up') : you === null ? `${player.name}’s turn` : 'Your turn'
+  // The clock against stalling shows up without warning, so say what it is.
+  const idling = !!clock?.quiet && mine
+  const me = you === null ? `${player.name}` : 'You'
+  const giveUp = backup
+    ? 'Then nobody goes out, and the game continues with a new letter.'
+    : spare > 1
+      ? `${me} ${you === null ? 'loses' : 'lose'} a life, and the next player gets the same letter.`
+      : standing.length > 2
+        ? `${you === null ? `${player.name} is` : 'You’re'} out, and the others keep playing.`
+        : mine && view.letter
+          ? `${me} ${you === null ? 'loses' : 'lose'} if ${standing.find((p) => p !== player)?.name} has an answer for ${dark ? 'this letter' : view.letter}.`
+          : `${me} will lose this game.`
   const openProof = async () => {
+    // Nobody is there to read a proof, so it counts on your word.
+    if (view.mode === 'solo') return void run({ type: 'propose', proof: '' })
     setProving(true)
     await act({ type: 'prove', open: true })
   }
@@ -166,15 +185,15 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
         {view.players.map((_, i) => (
           <Fragment key={i}>
             {i === 1 && view.players.length === 2 && <span className="vs" aria-hidden="true">VS</span>}
-            <PlayerCard view={view} seat={i as Seat} you={you} away={away.includes(i as Seat)} />
+            <PlayerCard session={session} seat={i as Seat} away={away.includes(i as Seat)} />
           </Fragment>
         ))}
       </div>
 
       <RuleBanner view={view} />
 
-      <section className={`panel board ${mine ? '' : 'waiting'} ${view.timer ? 'timed' : ''}`}>
-        {view.timer && <NeonRing left={view.timer.left} total={view.timer.total} paused={view.timer.paused} at={at} audible />}
+      <section className={`panel board ${mine ? '' : 'waiting'} ${clock ? 'timed' : ''} ${backup ? 'backing' : ''}`}>
+        {clock && <NeonRing left={clock.left} total={clock.total} paused={clock.paused} at={at} audible />}
         <div className="stage">
           {dark
             ? <div className="art art-stage art-dark"><strong aria-hidden="true">?</strong></div>
@@ -187,13 +206,13 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
           <div className="need">
             {wanted
               ? <p className="letter" key={`${wanted}-${played}`} aria-label={dark ? 'Hidden letter' : `The answer ${where} with ${wanted}`}>{wanted}</p>
-              : <p className="letter any" aria-label="Any letter">Any</p>}
+              : <p className="letter any" aria-label="Any letter">{view.phase === 'spin' ? '?' : 'Any'}</p>}
             <div className="previous">
               {dark
                 ? <><small>Lights out</small><strong>What was it again?</strong></>
                 : latest
                 ? <><small>Previous answer</small><strong><Linked text={latest.text} at={latest.at} /></strong>{detail(latest) && <small>{detail(latest)}</small>}</>
-                : <><small>First move</small><strong>Name {one}</strong><small>{view.rule && view.rule.id !== 'fog' ? 'Any letter goes.' : 'Any letter goes. The last letter is up next.'}</small></>}
+                : <><small>First move</small><strong>Name {one}</strong><small>{view.letter || view.phase === 'spin' ? 'The first letter is drawn.' : 'Any letter goes.'}{view.rule && view.rule.id !== 'fog' ? '' : ' The last letter of your answer is up next.'}</small></>}
             </div>
           </div>
           <form className="answer-row" onSubmit={(e) => { e.preventDefault(); void submit() }}>
@@ -202,21 +221,24 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
               autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false}
               aria-label={wanted ? `Name ${one} that ${where} with ${dark ? 'the hidden letter' : wanted}` : `Name ${one}`}
               placeholder={mine ? (wanted ? `${where === 'ends' ? 'Ends' : 'Starts'} with ${wanted}…` : 'Type an answer…') : `Waiting for ${player.name}`}
-              onChange={(e) => { setText(e.target.value); setProblem(null) }}
+              onChange={(e) => { setText(e.target.value); setProblem(null); session.draft(e.target.value) }}
             />
             <button type="submit" className="button primary" disabled={!canType}>Play</button>
           </form>
-          <div className={`feedback ${problem ? 'bad' : (notice?.tone ?? '')}`} role="status">
-            <span key={problem ?? notice?.n}>{problem ?? notice?.text ?? 'Capitals, accents and punctuation don’t matter.'}</span>
-            {canType && view.attempt && view.settings.prove && <button type="button" className="button small purple" onClick={() => void openProof()}>{view.attempt.artist ? 'Confirm listeners' : 'Prove it'}</button>}
+          {backup && <p className="stakes">{mine ? 'Answer it and you win. If you can’t either, nobody goes out and a new letter comes up.' : you === backup.seat ? `You’re out if ${player.name} has an answer. If not, you play on.` : `${player.name} wins with an answer. Without one, nobody goes out.`}</p>}
+          <div className={`feedback ${problem ? 'bad' : idling ? 'warn' : (notice?.tone ?? '')}`} role="status">
+            <span key={problem ?? (idling ? 'idle' : notice?.n)}>{problem ?? (idling ? 'Still there? Your turn ends when the clock runs out.' : notice?.text ?? 'Capitals, accents and small typos don’t matter.')}</span>
+            {canType && view.attempt && view.settings.prove && <button type="button" className="button small purple" onClick={() => void openProof()}>{view.mode === 'solo' ? 'Count it anyway' : view.attempt.artist ? 'Confirm listeners' : 'Prove it'}</button>}
           </div>
           {!out && you !== WATCHING && <div className="actions">
-            {(view.settings.helps > 0 || player.skips > 0) && <button type="button" className={`button quiet ${player.skips ? '' : 'spent'}`} disabled={!canType || !player.skips || !view.letter} onClick={() => void run({ type: 'skip' })}><Skip size={18} /> Skip turn</button>}
-            {(view.settings.helps > 0 || player.letters > 0) && <button type="button" className={`button quiet ${player.letters ? '' : 'spent'}`} disabled={!canType || !player.letters || !view.letter} onClick={() => void run({ type: 'random' })}><Dice size={18} /> Random letter</button>}
-            <button type="button" className="button quiet give-up" disabled={lost || view.phase === 'over' || (spare > 1 && !mine)} onClick={() => setQuitting(true)}><Flag size={18} /> Give up</button>
+            {(view.settings.helps > 0 || player.skips > 0) && <button type="button" className={`button quiet ${player.skips ? '' : 'spent'}`} disabled={!canType || !player.skips || !view.letter || !!backup} onClick={() => void run({ type: 'skip' })}><Skip size={18} /> Skip turn</button>}
+            {(view.settings.helps > 0 || player.letters > 0) && <button type="button" className={`button quiet ${player.letters ? '' : 'spent'}`} disabled={!canType || !player.letters || !view.letter || !!backup} onClick={() => void run({ type: 'random' })}><Dice size={18} /> Random letter</button>}
+            <button type="button" className="button quiet give-up" disabled={lost || view.phase === 'over' || ((spare > 1 || !!backup) && !mine)} onClick={() => setQuitting(true)}><Flag size={18} /> {backup && mine ? 'I can’t either' : 'Give up'}</button>
           </div>}
         </div>
       </section>
+
+      <Reactions session={session} />
 
       {view.rule?.id === 'fog' && played > 0
         ? <p className="empty">The name chain is hidden while the lights are out.</p>
@@ -227,8 +249,8 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
       {proving && (view.phase === 'play' || view.phase === 'prove') && mine && view.attempt && <ProvePopup session={session} onSent={() => setProving(false)} onClose={() => { setProving(false); void act({ type: 'prove', open: false }) }} />}
       {view.phase === 'review' && <ReviewPopup session={session} />}
       {quitting && view.phase !== 'review' && view.phase !== 'spin' && (
-        <Confirm title="Give up?" yes="Give up" no="Keep playing" onNo={() => setQuitting(false)} onYes={() => { setQuitting(false); void run({ type: 'give-up' }) }}>
-          {spare > 1 ? `${you === null ? `${player.name} loses` : 'You lose'} a life, and the next player gets the same letter.` : standing.length > 2 ? `${you === null ? `${player.name} is` : 'You’re'} out, and the others keep playing.` : `${you === null ? player.name : 'You'} will lose this game.`}
+        <Confirm title={backup ? 'No answer?' : 'Give up?'} yes={backup ? 'I can’t either' : 'Give up'} no="Keep playing" onNo={() => setQuitting(false)} onYes={() => { setQuitting(false); void run({ type: 'give-up' }) }}>
+          {giveUp}
         </Confirm>
       )}
     </main>

@@ -16,6 +16,7 @@ function finished(): GameView {
   const g = play(tinyBook('countries', [['Q1', 'Sweden', 1], ['Q2', 'Norway', 1], ['Q3', 'Yemen', 1]]), { mode: 'local', random: Math.random })
   g.say('Sweden')
   g.act({ type: 'give-up' })
+  g.say('Norway')
   return g.v
 }
 
@@ -25,7 +26,7 @@ test('a finished game is saved once, with who won and why', () => {
   record(view)
   const games = pastGames()
   assert.equal(games.length, 1)
-  assert.deepEqual([games[0].winner, games[0].loser, games[0].reason, games[0].answers], ['Ada', 'Bo', 'gave-up', 1])
+  assert.deepEqual([games[0].winner, games[0].loser, games[0].reason, games[0].answers], ['Ada', 'Bo', 'gave-up', 2])
 })
 
 test('bigger games list everyone who was beaten, best first', () => {

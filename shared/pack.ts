@@ -3,6 +3,10 @@
 export const CATEGORIES = ['footballers', 'actors', 'movies', 'countries', 'capitals', 'songs', 'artists'] as const
 export type Category = (typeof CATEGORIES)[number]
 
+/** What players pick: a category, or a surprise that is drawn for every game. */
+export type Choice = Category | 'surprise'
+export const SURPRISE = 'surprise' as const
+
 export interface Meta {
   /** How many leading aliases are official titles (e.g. the original-language one). */
   t?: number
