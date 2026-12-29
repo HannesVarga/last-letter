@@ -75,7 +75,7 @@ export async function getBook(category: Category): Promise<AnswerBook> {
   const raw = await text(category)
   // Let the loading screen paint before the heavy parsing starts.
   await new Promise((r) => setTimeout(r, 30))
-  const book = new AnswerBook(JSON.parse(raw))
+  const book = await AnswerBook.open(JSON.parse(raw))
   loaded = { category, built: book.built, book }
   return book
 }
@@ -99,7 +99,7 @@ const small = new Map<Category, AnswerBook>()
 export async function getDetours(from: Category, settings: Settings): Promise<AnswerBook[]> {
   const books = await Promise.all(detoursFor(settings).filter((c) => c !== from).map(async (c) => {
     try {
-      if (!small.has(c)) small.set(c, new AnswerBook(JSON.parse(await text(c))))
+      if (!small.has(c)) small.set(c, await AnswerBook.open(JSON.parse(await text(c))))
       return small.get(c)!
     } catch {
       return null

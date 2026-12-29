@@ -30,3 +30,8 @@ test('the server loads what the build prepared', async () => {
   const pack = JSON.parse(readFileSync('data/packs/countries.json', 'utf8'))
   assert.deepEqual((await loadBook('countries')).saveIndex(), new AnswerBook(pack).saveIndex())
 })
+
+test('indexing in slices gives the same index', async () => {
+  const pack = JSON.parse(readFileSync('data/packs/cities.json', 'utf8'))
+  assert.deepEqual((await AnswerBook.open(pack)).saveIndex(), new AnswerBook(pack).saveIndex())
+})

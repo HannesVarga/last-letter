@@ -98,12 +98,12 @@ export class AnswerBook {
   /** Filled by `known`, best known first. */
   private famous: Answer[] = []
 
-  /** Indexing a large pack takes a while, so servers pass an index saved by `saveIndex`. */
-  constructor(pack: Pack, saved?: Uint32Array) {
+  /** Indexing a large pack takes a while, so servers pass an index saved by `saveIndex` and browsers use `open`. */
+  constructor(pack: Pack, saved?: Uint32Array | 'later') {
     this.category = pack.category
     this.built = pack.built
     this.entries = pack.entries
-    if (saved) {
+    if (saved && saved !== 'later') {
       const [capacity, count, ...sizes] = saved.subarray(0, HEADER)
       let at = HEADER
       const take = (length: number) => saved.subarray(at, (at += length))
@@ -112,12 +112,26 @@ export class AnswerBook {
       sizes.forEach((size, i) => { if (size) this.byLetter.set(ALPHABET[i].toUpperCase(), take(size)) })
       return
     }
-    const byLetter = new Map<string, number[]>()
-    this.byLetter = byLetter
+    this.byLetter = new Map<string, number[]>()
     this.index = new KeyTable(pack.entries.length * 3)
+    if (!saved) this.indexUpTo(0, this.size)
+  }
+
+  /** Indexes a pack in slices, so the page can go on drawing and reacting in between. */
+  static async open(pack: Pack): Promise<AnswerBook> {
+    const book = new AnswerBook(pack, 'later')
+    for (let from = 0; from < book.size; from += SLICE) {
+      if (from) await new Promise((resolve) => setTimeout(resolve))
+      book.indexUpTo(from, Math.min(from + SLICE, book.size))
+    }
+    return book
+  }
+
+  private indexUpTo(from: number, to: number) {
+    const byLetter = this.byLetter as Map<string, number[]>
     const surnames = this.category === 'footballers'
     const articles = WITH_ARTICLE.has(this.category)
-    for (let i = 0; i < this.size; i++) {
+    for (let i = from; i < to; i++) {
       const e = this.entry(i)
       const [id, name, fame, aliases] = e
       this.add(name, i, 0)
@@ -316,6 +330,9 @@ export class AnswerBook {
     return { id, name, fame, meta }
   }
 }
+
+/** Few enough entries to index between two frames on most devices. */
+const SLICE = 4_000
 
 export const MIN_LISTENERS = 50_000
 /** Nobody outside the best-known ones has the most listeners, so the rest need not be looked at. */
