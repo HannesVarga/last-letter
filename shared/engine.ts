@@ -141,7 +141,7 @@ export interface Result {
 export interface Missed {
   seat: Seat
   letter: string
-  answers: { text: string; by?: string }[]
+  answers: { id: string; text: string; by?: string }[]
 }
 
 export interface GameView {
@@ -1071,7 +1071,7 @@ export class Game {
     const { letter } = this
     if (!letter) return
     const answers = this.book.suggest(letter, (a) => this.blocked(a), specialOf(this.rule), 4)
-    this.missed.set(seat, { seat, letter, answers: answers.map(({ name, meta }) => ({ text: name, ...(meta.by ? { by: meta.by } : {}) })) })
+    this.missed.set(seat, { seat, letter, answers: answers.map(({ id, name, meta }) => ({ id, text: name, ...(meta.by ? { by: meta.by } : {}) })) })
   }
 
   private finish(result: Result) {

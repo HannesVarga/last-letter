@@ -516,6 +516,13 @@ section.entry { grid-template-rows: auto 1fr auto; }
 .highlights .by { margin-top: 2px; color: var(--text-2); font-size: 0.86rem; font-weight: 600; }
 .verdict .h1 { top: 26px; left: 9%; width: 50px; } .verdict .h2 { top: 90px; right: 10%; fill: var(--orange); } .verdict .h3 { top: 180px; left: 12%; width: 26px; fill: var(--purple); }
 
+.about { color: inherit; text-decoration: underline dotted 2px var(--dots); text-underline-offset: 4px; }
+.about:hover { text-decoration-color: currentColor; }
+/* Behind the text, and gone after one fall. */
+.verdict > :not(.confetti, .sparkle) { position: relative; z-index: 1; }
+.confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.confetti i { position: absolute; top: -22px; width: 11px; height: 17px; border: 2px solid var(--ink); border-radius: 4px; animation: fall 3s cubic-bezier(0.3, 0.1, 0.7, 1) both; }
+
 /* Motion --------------------------------------------------------------- */
 @keyframes twinkle { 50% { transform: scale(0.72) rotate(18deg); opacity: 0.75; } }
 @keyframes bob { 50% { transform: translateY(-5px); } }
@@ -526,9 +533,11 @@ section.entry { grid-template-rows: auto 1fr auto; }
 @keyframes fuse { 50% { transform: scale(1.18) rotate(-8deg); } }
 @keyframes float { 0% { opacity: 0; transform: translateY(18px) scale(0.4); } 12% { opacity: 1; transform: translateY(-6px) scale(1.15); } 20%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-16px); } }
 @keyframes gain { 0% { opacity: 0; transform: translateX(-18px) scale(0.6); } 18%, 60% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(34px) scale(0.7); } }
+@keyframes fall { 75% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--drift), 640px) rotate(var(--spin)); } }
 @keyframes throb { 50% { transform: scale(1.07); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .confetti { display: none; }
 }
 
 /* Smaller screens ------------------------------------------------------ */

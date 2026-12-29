@@ -8,6 +8,7 @@ import { getBook } from '../lib/packs.ts'
 import { dailyResult, dailyStats, type DailyResult } from '../lib/scores.ts'
 import type { LocalSetupChoice } from '../lib/useLocalGame.ts'
 import { Avatar } from '../ui/Avatars.tsx'
+import { Confetti } from '../ui/Confetti.tsx'
 import { Back, CATEGORY_ICONS, Check, Flame, Share, Sparkle } from '../ui/Icons.tsx'
 import { Chain, Highlights, Missed } from './Recap.tsx'
 
@@ -85,6 +86,7 @@ function Result({ result, onHome, onPractice }: { result: DailyResult; onHome: (
   return (
     <main className="over">
       <section className="panel verdict team">
+        {beaten.length > 0 && <Confetti />}
         <Sparkle className="h1" /><Sparkle className="h2" /><Sparkle className="h3" />
         <p className="daily-tag">Daily #{numberOf(day)} · {CATEGORY_INFO[category].label}</p>
         <h1>{n === 0 ? 'Better luck tomorrow' : `${n} in a row!`}</h1>

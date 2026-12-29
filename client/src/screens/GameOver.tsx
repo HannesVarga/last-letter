@@ -3,6 +3,7 @@ import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import type { LoseReason, Seat } from '../../../shared/engine.ts'
 import type { Session } from '../lib/session.ts'
 import { Avatar } from '../ui/Avatars.tsx'
+import { Confetti } from '../ui/Confetti.tsx'
 import { faceOf, listNames, Reactions } from '../ui/bits.tsx'
 import { Clock, Sparkle } from '../ui/Icons.tsx'
 import { Chain, Highlights, Missed } from './Recap.tsx'
@@ -50,6 +51,7 @@ function Verdict({ session, onAgain, rematch, onNewGame, onHistory, onHome, winn
   return (
     <main className="over">
       <section className={`panel verdict ${typeof you === 'number' && you !== winner ? 'lost' : ''}`}>
+        {(you === null || you === winner) && <Confetti />}
         <Sparkle className="h1" /><Sparkle className="h2" /><Sparkle className="h3" />
         <div className="verdict-faces"><Avatar seat={faceOf(view, winner)} className="winner" />{beaten.map((p) => <Avatar key={p.seat} seat={faceOf(view, p.seat)} className="loser" />)}</div>
         <h1>{you === null ? `${win} wins!` : you === winner ? 'You win!' : `${win} wins`}</h1>

@@ -7,6 +7,7 @@ import { bestOf } from '../lib/scores.ts'
 import type { Session } from '../lib/session.ts'
 import { Avatar } from '../ui/Avatars.tsx'
 import { listNames, Reactions } from '../ui/bits.tsx'
+import { Confetti } from '../ui/Confetti.tsx'
 import { Clock, Sparkle } from '../ui/Icons.tsx'
 import type { OverProps } from './GameOver.tsx'
 import { Chain, Highlights, Missed } from './Recap.tsx'
@@ -71,6 +72,7 @@ export function TogetherOver({ session, onAgain, rematch, onNewGame, onHistory, 
   return (
     <main className="over">
       <section className="panel verdict team">
+        {record && <Confetti />}
         <Sparkle className="h1" /><Sparkle className="h2" /><Sparkle className="h3" />
         <div className="verdict-faces">{view.players.map((p, seat) => <Avatar key={p.name} seat={seat as Seat} className="member" />)}</div>
         <h1>{n === 0 ? 'No chain yet' : `${n} in a row!`}</h1>

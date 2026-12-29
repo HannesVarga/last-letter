@@ -62,6 +62,14 @@ export function detail(e: Pick<ChainEntry, 'by' | 'year' | 'kind' | 'aka' | 'cor
   return [e.aka, e.by, e.kind && KIND[e.kind], e.year].filter(Boolean).join(' · ')
 }
 
+/** "Who's that?" is part of the game, so answers link to an article: English if there is one, or a big language. */
+export function About({ id = '', children }: { id?: string; children: string }) {
+  const url = /^Q\d+$/.test(id)
+    ? `https://www.wikidata.org/wiki/Special:GoToLinkedPage/enwiki,svwiki,dewiki,eswiki,frwiki/${id}`
+    : id.startsWith('sp:') ? `https://open.spotify.com/artist/${id.slice(3)}` : null
+  return url ? <a className="about" href={url} target="_blank" rel="noreferrer" title={`Read about ${children}`}>{children}</a> : <>{children}</>
+}
+
 /** "Ada", "Ada and Bo" or "Ada, Bo and Cy". */
 export function listNames(names: string[]): string {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
