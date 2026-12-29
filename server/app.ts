@@ -1,5 +1,5 @@
 import { createServer, type IncomingHttpHeaders, type Server as HttpServer } from 'node:http'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import compression from 'compression'
 import express from 'express'
@@ -8,6 +8,7 @@ import type { Reply } from '../shared/engine.ts'
 import { CATEGORIES, type Category } from '../shared/pack.ts'
 import { cleanCode, cleanName, type ClientEvents, type JoinReply, type ServerEvents } from '../shared/protocol.ts'
 import { artwork } from './artwork.ts'
+import { previewTags } from './preview.ts'
 import { Limiter } from './limits.ts'
 import { loadBook, manifest, packFile } from './packs.ts'
 import { Rooms, type RoomHooks } from './rooms.ts'
@@ -88,8 +89,14 @@ export function createApp(options: Pick<RoomHooks, 'reconnectMs' | 'first'> = {}
   const dist = path.resolve(import.meta.dirname, '../client/dist')
   if (existsSync(dist)) {
     app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
-    app.use(express.static(dist, { setHeaders: (res) => { res.setHeader('Cache-Control', 'no-cache') } }))
-    app.get('/{*path}', (_req, res) => { res.set('Cache-Control', 'no-cache').sendFile(path.join(dist, 'index.html')) })
+    const page = readFileSync(path.join(dist, 'index.html'), 'utf8')
+    const sendPage = (req: express.Request, res: express.Response) => {
+      const tags = previewTags(req.headers.host, new URLSearchParams(req.originalUrl.split('?')[1] ?? ''))
+      res.set('Cache-Control', 'no-cache').type('html').send(page.replace('<!--preview-->', () => tags))
+    }
+    app.get('/', sendPage)
+    app.use(express.static(dist, { index: false, setHeaders: (res) => { res.setHeader('Cache-Control', 'no-cache') } }))
+    app.get('/{*path}', sendPage)
   }
 
   app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
