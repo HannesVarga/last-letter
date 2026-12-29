@@ -40,7 +40,7 @@ export function HistoryPopup({ onClose }: { onClose: () => void }) {
                         </>
                       )}
                     </div>
-                    <small className="meta">{CATEGORY_INFO[g.category]?.label ?? 'Old category'}{g.medley ? ' · Medley' : g.chaos && ' · Chaos'} · {kind}<br /><time dateTime={new Date(g.at).toISOString()}>{when.format(g.at)}</time></small>
+                    <small className="meta">{g.medley ? 'Medley' : CATEGORY_INFO[g.category]?.label ?? 'Old category'}{!g.medley && g.chaos && ' · Chaos'} · {kind}<br /><time dateTime={new Date(g.at).toISOString()}>{when.format(g.at)}</time></small>
                   </li>
                 )
               })}

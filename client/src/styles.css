@@ -238,7 +238,8 @@ label, legend { font-weight: 800; }
 .mode-toggle > svg { color: var(--link); }
 .mode-toggle i { display: grid; place-items: center; width: 26px; height: 26px; border: 3px solid var(--line); border-radius: 9px; background: var(--field); color: var(--ink); }
 .mode-toggle.on i { background: var(--lime); }
-.mode-toggle:not(.on) > svg, .mode-toggle:not(.on) > span { opacity: 0.55; }
+.mode-toggle:not(.on) > svg { opacity: 0.55; }
+.mode-toggle:not(.on) > span { opacity: 0.72; }
 .tags { display: flex; flex-wrap: wrap; gap: 8px; }
 .tags li { padding: 4px 14px; border: 3px solid var(--line); border-radius: 99px; background: var(--panel-2); font-weight: 700; }
 .offline-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: var(--text-2); font-size: 0.95rem; }
@@ -490,7 +491,7 @@ section.entry { grid-template-rows: auto 1fr auto; }
 
 /* Game over ------------------------------------------------------------ */
 .verdict { position: relative; overflow-x: clip; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; padding: 34px 22px 30px; text-align: center; }
-.verdict h1 { font-size: clamp(2.4rem, 8vw, 4.6rem); letter-spacing: -0.045em; color: var(--lime); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; transform: rotate(-2deg); overflow-wrap: anywhere; animation: drop 0.55s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.verdict h1 { font-size: clamp(2.4rem, 8vw, 4.6rem); letter-spacing: -0.045em; color: var(--lime); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; transform: rotate(-2deg); overflow-wrap: anywhere; animation: drop 0.55s cubic-bezier(0.3, 1.7, 0.5, 1); word-spacing: 0.18em; }
 .verdict.lost h1 { color: var(--purple); }
 .verdict > p { font-size: 1.15rem; }
 .verdict .row { margin-top: 10px; }

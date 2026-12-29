@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import type { LoseReason, Seat } from '../../../shared/engine.ts'
-import { matchWon } from '../../../shared/settings.ts'
+import { isMedley, matchWon } from '../../../shared/settings.ts'
 import type { Session } from '../lib/session.ts'
 import { Avatar } from '../ui/Avatars.tsx'
 import { Confetti } from '../ui/Confetti.tsx'
@@ -64,7 +64,7 @@ function Verdict({ session, onAgain, rematch, onNewGame, onHistory, onHome, winn
         <div className="verdict-faces"><Avatar seat={faceOf(view, winner)} className="winner" />{beaten.map((p) => <Avatar key={p.seat} seat={faceOf(view, p.seat)} className="loser" />)}</div>
         <h1>{you === null ? `${win} wins${decided ? ' the match' : ''}!` : you === winner ? `You win${decided ? ' the match' : ''}!` : `${win} wins${decided ? ' the match' : ''}`}</h1>
         <p>{you === loser ? 'You' : lose} {WHY[reason]}{stuck}{backed && <>, and {you === winner ? 'you' : win} backed it up with <b>{backed}</b></>}.</p>
-        <p className="hint">{CATEGORY_INFO[view.category].label} · {view.chain.length === 1 ? '1 answer' : `${view.chain.length} answers`} in the chain</p>
+        <p className="hint">{isMedley(view.settings) ? 'Medley' : CATEGORY_INFO[view.category].label} · {view.chain.length === 1 ? '1 answer' : `${view.chain.length} answers`} in the chain</p>
         {beaten.length > 1 && (
           <ol className="standings">
             <li><b>1</b><Avatar seat={winner} /><strong>{win}</strong><small>Winner</small></li>
