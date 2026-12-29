@@ -41,6 +41,9 @@ const single = (rows: string[][]) => new Map(rows.map(([id, v]) => [id, v]))
 /** Arda Güler's name starts with a Greek letter in Wikidata, which looks the same but keeps him out. */
 const sameLetters = (rows: string[][]) => rows.map(([id, v]) => [id, v && oneScript(v)])
 
+/** Names Wikidata has under something shorter than what everybody says. */
+const FULL_NAMES: Record<string, string> = { Q4235: 'Miley Cyrus' }
+
 /** Everything we read about a set of items, whatever the category. */
 async function describe(name: string, where: string, extraLangs: string[], extraMin = 0) {
   const [fame, en, mul, alt, other] = await Promise.all([
@@ -51,6 +54,7 @@ async function describe(name: string, where: string, extraLangs: string[], extra
     sparql(`${name}-langs`, `SELECT DISTINCT ?p ?l WHERE { ${where} FILTER(?s >= ${extraMin}) ?p rdfs:label ?l ${inLangs(extraLangs)} }`),
   ])
   const label = new Map([...single(sameLetters(mul)), ...single(sameLetters(en))])
+  for (const [id, name] of Object.entries(FULL_NAMES)) if (label.has(id)) alt.unshift([id, label.get(id)!]) && label.set(id, name)
   return { fame: new Map(fame.map(([id, s]) => [id, Number(s)])), label, alt: group(sameLetters(alt)), other: group(sameLetters(other)) }
 }
 
@@ -128,8 +132,6 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     return people(
       'actors',
       `{ ${jobs} ?p wdt:P106 ?o ; wikibase:sitelinks ?s FILTER(?s >= 6) } UNION { ${jobs} ?p wdt:P106 ?o ; wdt:P27 wd:Q34 ; wikibase:sitelinks ?s FILTER(?s >= 2) }`,
-      // Wikidata uses her stage name of the moment.
-      { Miley: ['Miley Cyrus'] },
     )
   },
 

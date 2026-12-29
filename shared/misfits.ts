@@ -20,13 +20,24 @@ export const MISFITS: Partial<Record<Category, ReadonlySet<string>>> = {
     'Harry Houdini', 'Alice Walker', 'Ichirō Mizuki', 'Carles Puigdemont', 'Anthony Bourdain', 'Steffi Graf', 'Maria Callas', 'David Attenborough', 'Marcel Duchamp', 'Colette',
     'Norodom Sihanouk', 'Brian May', 'Carlo Ancelotti',
   ]),
-  movies: new Set(['Go, Dog. Go!', 'Bad Cat', 'As Aventuras de Gui & Estopa', 'Eurovision Song Contest']),
+  movies: new Set(['Liv and Maddie', 'Rock Dog', 'Go, Dog. Go!', 'Bad Cat', 'As Aventuras de Gui & Estopa', 'Eurovision Song Contest']),
   artists: new Set(['Grand Theft Auto VI', 'The Walt Disney Company', 'Barack Obama', 'Donald Trump']),
   // Tiny places that a few keen writers have described in a hundred languages.
-  cities: new Set(['Kurów', 'Uetersen', 'Šiprage', 'Osasco', 'Trojany', 'Monte Águila', 'Końskowola', 'Łobez', 'Bochotnica', 'Đồng Hới']),
+  cities: new Set(['Kurów', 'Uetersen', 'Šiprage', 'Osasco', 'Trojany', 'Monte Águila', 'Końskowola', 'Łobez', 'Bochotnica', 'Đồng Hới', 'Moshchena', 'Paltoga', 'Montsoreau', 'Siligo', 'Monzón', 'Almazán']),
   brands: new Set([
     'Pornhub', 'XVideos', 'XNXX', 'XHamster', 'xHamster', 'OnlyFans', 'Playboy', 'RedTube', 'YouPorn', 'MediaWiki', 'Donkervoort', 'Creative Commons', 'Wayback Machine', 'East India Company',
     'Dutch East India Company', 'Oxford English Dictionary', 'Voice of America', 'TV Azteca', 'Televisa',
   ]),
-  games: new Set(['Duolingo', 'AlphaGo', 'Chess.com', 'Second Life', 'Mario']),
+  // Words from a biology book, and early humans.
+  animals: new Set([
+    'Vertebrate', 'Chordate', 'Arthropod', 'Cetacean', 'Passerine', 'Nematode', 'Invertebrate', 'Crocodylia', 'Gastropod', 'Murid', 'Echinoderm', 'Corvid', 'Annelid', 'Odd-toed Ungulate',
+    'Monotreme', 'Earless Seal', 'Ants, Bees, Wasps and Sawflies', 'Tetrapod', 'Columba', 'Cephalopod', 'Pavo', 'Scaled Reptiles', 'Ray-finned Fishes', 'Old World Flycatcher', 'Capra',
+    'Homo', 'Homo Habilis', 'True Foxes', 'True Owls', 'Equus', 'Anser', 'Passer', 'Hemipteran', 'Decapod', 'Simian', 'Comb Jellies', 'Felis', 'Oceanic Dolphin', 'Hyraxes', 'Raccoons',
+    'Ovis', 'Sciurus', 'Carideans', 'Camels', 'Microbat', 'Tunicate', 'Accipiter', 'Amniote', 'Hexapods', 'Aquila', 'Deuterostome', 'Tapeworms', 'Rotifer', 'Lobe-finned Fishes',
+    'Cephalochordate', 'Bryozoan', 'Hemichordate', 'Cro-Magnon Man', 'Longclaws', 'Protostome', 'Net-winged Insects', 'Phalacrocorax', 'Heidelberg Man', 'Ibises and Spoonbills',
+    'Brachiopod', 'Ursus', 'Bilaterian', 'Pterygotan', 'Placental Mammals', 'Barn Owls', 'Therians', 'Chelicerates', 'Spermophilus', 'Anas', 'Manis', 'Water Striders', 'Crinoid',
+    'Homo Ergaster', 'Denisovan', 'Homo Floresiensis', 'Windscorpions', 'Stoneflies', 'Naja', 'Katydids', 'Archosaur', 'Phasmatodea', 'Eared Seal', 'Brush-footed Butterfly', 'True Toad',
+    'Australopithecus', 'Anopheles', 'Poultry',
+  ]),
+  games: new Set(['Akinator', 'Lichess', 'kakuro', 'GCompris', 'Travian Kingdoms', 'Duolingo', 'AlphaGo', 'Chess.com', 'Second Life', 'Mario']),
 }
