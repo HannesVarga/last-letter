@@ -55,7 +55,7 @@ export function ChallengeButton({ run, view }: { run: NonNullable<Session['run']
   useEffect(() => () => clearTimeout(timer.current), [])
   const score = view.chain.length
   if (!score) return null
-  const link = `${location.origin}/?challenge=${writeChallenge({ category: view.category, seed: run.seed, score, name: view.players[0].name })}`
+  const link = `${location.origin}/?challenge=${writeChallenge({ category: view.category, seed: run.seed, score, name: view.players[0].name === 'Guest' ? '' : view.players[0].name })}`
   const share = async () => {
     const text = `I got ${score} in a row in ${CATEGORY_INFO[view.category].label.toLowerCase()} on Last Letter. Beat that!`
     // Phones have a good share sheet; on a computer, pasting is quicker.

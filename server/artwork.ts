@@ -26,8 +26,18 @@ db.prepare('DELETE FROM artwork WHERE expires < ?').run(Date.now())
 const read = db.prepare('SELECT json FROM artwork WHERE id = ? AND expires > ?')
 const write = db.prepare('INSERT OR REPLACE INTO artwork (id, json, expires) VALUES (?, ?, ?)')
 
-async function json(url: string, headers: Record<string, string> = {}): Promise<any> {
+/** Longest pause before asking a busy source once more. If it wants longer, there is no picture this time. */
+const PATIENCE_MS = 2_500
+
+async function json(url: string, headers: Record<string, string> = {}, again = true): Promise<any> {
   const res = await fetch(url, { headers: { 'User-Agent': UA, ...headers }, signal: AbortSignal.timeout(6_000) })
+  if (again && (res.status === 429 || res.status === 503)) {
+    const wait = Number(res.headers.get('retry-after') ?? 1) * 1_000
+    if (wait <= PATIENCE_MS) {
+      await new Promise((resolve) => setTimeout(resolve, Math.max(wait, 1_000)))
+      return json(url, headers, false)
+    }
+  }
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`)
   return res.json()

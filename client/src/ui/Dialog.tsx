@@ -16,13 +16,18 @@ export function Dialog({ title, children, onClose, aside, wide }: Props) {
   const id = useId()
   useEffect(() => {
     const el = ref.current
+    const before = document.activeElement
     if (el && !el.open) {
       el.showModal()
       // Focus the marked control, or the heading: never a button by accident,
       // since a stray Enter could then accept an answer or end the game.
       ;(el.querySelector<HTMLElement>('[data-focus]') ?? el.querySelector('h2'))?.focus()
     }
-    return () => el?.close()
+    return () => {
+      el?.close()
+      // Browsers only go back to the button that opened it when the popup closes before it is removed.
+      if (before instanceof HTMLElement && before.isConnected && (!document.activeElement || document.activeElement === document.body)) before.focus()
+    }
   }, [])
   return (
     <dialog

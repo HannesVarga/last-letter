@@ -23,7 +23,7 @@ function ChainDemo() {
     return () => clearInterval(t)
   }, [])
   return (
-    <p className="demo" key={n} aria-label="Each answer starts with the last letter of the one before">
+    <p role="img" className="demo" key={n} aria-label="Each answer starts with the last letter of the one before">
       {CHAINS[n].map((word, i, all) => (
         <span key={word} className="demo-word" style={{ animationDelay: `${i * 0.38}s` }} aria-hidden="true">
           <Linked text={word} first={i > 0} last={i < all.length - 1} />
