@@ -93,7 +93,7 @@ These are the classic rules. Before a game, whoever sets it up (online, the host
 
 ### Medley
 
-The category changes every round, between the one you picked and countries, capital cities, animals, cities, brands and video games. The letter carries over.
+The category changes every round, between the one you picked and countries, capital cities, animals, cities, brands and video games. The letter carries over. You can choose which categories are in it, as long as there are two.
 
 ### Chaos wheel
 

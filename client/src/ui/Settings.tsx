@@ -1,7 +1,9 @@
 import { useId } from 'react'
 import { TogetherNote } from '../screens/Together.tsx'
-import { CHAOS, CHAOS_INFO, CHOICES, PRESETS, sameSettings, settingsSummary, type ChaosId, type Settings } from '../../../shared/settings.ts'
-import { CHAOS_ICONS, Check } from './Icons.tsx'
+import { CHAOS, CHAOS_INFO, CHOICES, detoursFor, isMedley, PRESETS, sameSettings, settingsSummary, type ChaosId, type Settings } from '../../../shared/settings.ts'
+import { CATEGORY_INFO } from '../../../shared/categories.ts'
+import { CATEGORIES, type Category } from '../../../shared/pack.ts'
+import { CATEGORY_ICONS, CHAOS_ICONS, Check } from './Icons.tsx'
 
 interface RowProps<T> {
   label: string
@@ -45,6 +47,11 @@ export function SettingsPanel({ value, onChange, solo = false }: { value: Settin
     const wheel = CHAOS.filter((c) => (c === id) !== value.wheel.includes(c))
     if (wheel.length) set({ wheel })
   }
+  const mix = detoursFor(value)
+  const toggleMix = (id: Category) => {
+    const next = CATEGORIES.filter((c) => (c === id) !== mix.includes(c))
+    if (next.length > 1) set({ mix: next })
+  }
   return (
     <section className="settings" aria-label="Game settings">
       <fieldset className="presets">
@@ -55,6 +62,25 @@ export function SettingsPanel({ value, onChange, solo = false }: { value: Settin
         })}
       </fieldset>
       {!PRESETS.some((p) => sameSettings(p.settings, value)) && <SettingsTags value={value} />}
+      {isMedley(value) && (
+        <details className="modes-list mix">
+          <summary>Categories in the medley <b className="count">{mix.length}</b></summary>
+          <p>The category you pick always joins in.</p>
+          <ul>
+            {CATEGORIES.map((id) => {
+              const Icon = CATEGORY_ICONS[id]
+              const on = mix.includes(id)
+              return (
+                <li key={id}>
+                  <button type="button" className={`mode-toggle ${on ? 'on' : ''}`} aria-pressed={on} disabled={on && mix.length === 2} onClick={() => toggleMix(id)}>
+                    <Icon size={24} /><span><strong>{CATEGORY_INFO[id].label}</strong></span><i aria-hidden="true">{on && <Check size={16} />}</i>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </details>
+      )}
       {value.together ? <TogetherNote /> : <details className="fine-tune">
         <summary>Change the details</summary>
         <div>

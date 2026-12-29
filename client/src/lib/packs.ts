@@ -97,7 +97,10 @@ const small = new Map<Category, AnswerBook>()
 
 /** The categories a chaos detour can lead to. Without a connection there may be none, and then the wheel leaves detours out. */
 export async function getDetours(from: Category, settings: Settings): Promise<AnswerBook[]> {
-  const books = await Promise.all(detoursFor(settings).filter((c) => c !== from).map(async (c) => {
+  const wanted = detoursFor(settings).filter((c) => c !== from)
+  // A mix can hold the big categories, and a phone should not keep those for a game it is not playing.
+  for (const c of small.keys()) if (!wanted.includes(c)) small.delete(c)
+  const books = await Promise.all(wanted.map(async (c) => {
     try {
       if (!small.has(c)) small.set(c, await AnswerBook.open(JSON.parse(await text(c))))
       return small.get(c)!

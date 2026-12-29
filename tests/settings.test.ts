@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { PROOF_MS, READ_MS, SPIN_MS, type GameOptions } from '../shared/engine.ts'
 import type { PackEntry } from '../shared/pack.ts'
-import { CHAOS, CLASSIC, cleanSettings, PRESETS, sameSettings, settingsSummary, type ChaosId, type Settings } from '../shared/settings.ts'
+import { CHAOS, CLASSIC, cleanSettings, detoursFor, MEDLEY, PRESETS, sameSettings, settingsSummary, type ChaosId, type Settings } from '../shared/settings.ts'
 import { play, realBook, tinyBook } from './helpers.ts'
 
 const names = ['Sweden', 'Norway', 'Yemen', 'Nepal', 'Laos', 'Spain', 'Niger', 'Romania', 'Angola', 'Austria', 'Albania', 'Armenia', 'Denmark', 'Kenya', 'Netherlands', 'Oman', 'Peru', 'Uruguay']
@@ -286,6 +286,18 @@ describe('chaos wheel', () => {
       while (g.v.phase !== 'spin') g.act({ type: 'give-up' })
     }
     assert.deepEqual(seen, ['capitals', 'countries', 'capitals', 'countries'])
+  })
+
+  test('the players choose what is in a medley', () => {
+    const medley = PRESETS.find((p) => p.id === 'medley')!.settings
+    const mix = (list: unknown, change: Partial<Settings> = {}) => cleanSettings({ ...medley, mix: list, ...change }).mix
+    assert.deepEqual(mix(['movies', 'nonsense', 'footballers', 'movies']), ['footballers', 'movies'])
+    assert.equal(mix(['movies']), undefined, 'one category is no medley')
+    assert.equal(mix([...MEDLEY].reverse()), undefined, 'the usual ones need no list')
+    assert.equal(mix(['movies', 'actors'], { wheel: ['detour', 'bomb'] }), undefined, 'only a medley has a mix')
+    assert.deepEqual(detoursFor(cleanSettings({ ...medley, mix: ['movies', 'actors'] })), ['actors', 'movies'])
+    assert.deepEqual(detoursFor(medley), MEDLEY)
+    assert.ok(settingsSummary(cleanSettings({ ...medley, mix: ['movies', 'actors'] })).includes('Actors & actresses, Movies & series'))
   })
 
   test('without small categories at hand there is no detour, and no empty wheel', () => {

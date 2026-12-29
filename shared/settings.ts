@@ -1,9 +1,9 @@
 import { CATEGORY_INFO } from './categories.ts'
-import type { Category } from './pack.ts'
+import { CATEGORIES, type Category } from './pack.ts'
 
 /** Categories small enough to have at hand when the wheel sends players on a detour. */
 export const DETOURS: Category[] = ['countries', 'capitals', 'animals']
-/** Where a medley goes. All of them together are a smaller download than the movies. */
+/** Where a medley goes, unless the players choose. All of them together are a smaller download than the movies. */
 export const MEDLEY: Category[] = [...DETOURS, 'cities', 'brands', 'games']
 
 /** Every mode on the chaos wheel, in wheel order. */
@@ -67,6 +67,8 @@ export interface Settings {
   wheel: ChaosId[]
   /** Everyone on one side: a shared clock that every answer refills, and nobody loses. */
   together: boolean
+  /** The categories of a medley, if they are not the usual ones. The one that was picked always joins in. */
+  mix?: Category[]
 }
 
 export const CHOICES = {
@@ -90,7 +92,7 @@ export interface Preset {
 /** With nothing but detours on the wheel, the game is a new category every time it spins. */
 export const isMedley = (s: Settings): boolean => s.chaos > 0 && s.wheel.length === 1 && s.wheel[0] === 'detour'
 /** The categories to have at hand for these settings, besides the one that was picked. */
-export const detoursFor = (s: Settings): Category[] => (isMedley(s) ? MEDLEY : s.chaos ? DETOURS : [])
+export const detoursFor = (s: Settings): Category[] => (isMedley(s) ? (s.mix ?? MEDLEY) : s.chaos ? DETOURS : [])
 
 /** Ready-made settings for people who just want to play. */
 export const PRESETS: readonly Preset[] = [
@@ -110,7 +112,7 @@ export function cleanSettings(raw: unknown): Settings {
   if (given.together === true) return { ...TOGETHER, wheel: [...CHAOS] }
   const pick = (key: keyof typeof CHOICES) => ((CHOICES[key] as readonly unknown[]).includes(given[key]) ? (given[key] as number) : CLASSIC[key])
   const listed = Array.isArray(given.wheel) ? CHAOS.filter((id) => (given.wheel as unknown[]).includes(id)) : []
-  return {
+  const clean: Settings = {
     time: pick('time'), speedup: given.speedup === true && pick('time') > 0,
     lives: pick('lives'), helps: pick('helps'),
     prove: typeof given.prove === 'boolean' ? given.prove : CLASSIC.prove,
@@ -118,6 +120,13 @@ export function cleanSettings(raw: unknown): Settings {
     wheel: listed.length ? listed : [...CHAOS],
     together: false,
   }
+  if (isMedley(clean) && Array.isArray(given.mix)) {
+    const mix = CATEGORIES.filter((c) => (given.mix as unknown[]).includes(c))
+    // With one category there would be nothing to switch to.
+    const usual = mix.length === MEDLEY.length && MEDLEY.every((c) => mix.includes(c))
+    if (mix.length > 1 && !usual) clean.mix = mix
+  }
+  return clean
 }
 
 /** The settings that differ from the classic rules, in a few words each. */
@@ -129,6 +138,7 @@ export function settingsSummary(s: Settings): string[] {
     s.helps !== CLASSIC.helps && (s.helps ? `${s.helps} skips and random letters` : 'No skips or random letters'),
     !s.prove && 'Only answers we know',
     s.chaos > 0 && `${isMedley(s) ? 'New category' : 'Chaos wheel'} every ${s.chaos === 1 ? 'round' : `${s.chaos} rounds`}`,
+    !!s.mix && isMedley(s) && s.mix.map((c) => CATEGORY_INFO[c].label).join(', '),
   ].filter((text) => text !== false)
 }
 

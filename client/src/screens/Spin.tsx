@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { READ_MS, SPIN_MS } from '../../../shared/engine.ts'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import type { Category } from '../../../shared/pack.ts'
-import { CHAOS_INFO, isMedley, MEDLEY, ruleText, type ChaosId } from '../../../shared/settings.ts'
+import { CHAOS_INFO, detoursFor, isMedley, ruleText, type ChaosId } from '../../../shared/settings.ts'
 import type { Session } from '../lib/session.ts'
 import { sound } from '../lib/sound.ts'
 import { Dialog } from '../ui/Dialog.tsx'
@@ -36,7 +36,7 @@ export function SpinPopup({ session }: { session: Session }) {
   const { rule, left } = view.spin!
   // A medley only ever changes the category, so those are what is on its wheel.
   const medley = isMedley(view.settings)
-  const wheel: Slice[] = medley ? [view.category, ...MEDLEY.filter((c) => c !== view.category)] : view.spin!.wheel
+  const wheel: Slice[] = medley ? [view.category, ...detoursFor(view.settings).filter((c) => c !== view.category)] : view.spin!.wheel
   const drawn: Slice = medley ? rule.category! : rule.id
   const disc = useRef<SVGGElement>(null)
   const go = useRef<HTMLButtonElement>(null)
