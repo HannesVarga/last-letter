@@ -55,6 +55,10 @@ for (const [category, cases] of Object.entries(expected) as [Category, [string, 
         const years = play(book).say('Supernatural').options.map((o) => o.year)
         for (const y of ['1933', '1977', '2005–2020']) assert.ok(years.includes(y), y)
       })
+      test('knows reality and talk shows', () => {
+        for (const t of ['Selling Sunset', 'Below Deck', 'Love Is Blind', 'RuPaul’s Drag Race', 'America’s Got Talent', 'Top Gear', 'Hot Ones', 'The Ellen DeGeneres Show']) assert.ok(book.lookup(t).length, t)
+        assert.equal(book.lookup('91st Academy Awards').length, 0)
+      })
       test('Home Alone blocks its sequels', () => {
         const g = play(book)
         const pick = (title: string) => { if (g.say(title).phase === 'choose') g.act({ type: 'choose', id: g.v.options[0].id }) }

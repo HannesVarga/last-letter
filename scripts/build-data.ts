@@ -130,23 +130,30 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     // the "which one did you mean?" popup is complete.
     const minor = (cls: string) =>
       `?p wdt:P31/wdt:P279* wd:${cls} ; wikibase:sitelinks ?s FILTER(?s >= 1) ?w schema:about ?p ; schema:isPartOf <https://en.wikipedia.org/> .`
+    const tree = (cls: string) => `?p wdt:P31/wdt:P279* wd:${cls} .`
+    // Reality, talk and game shows are often filed as plain "television program".
+    // Naming the types keeps out episodes, award ceremonies and commercials.
+    const typed = (types: string) => `VALUES ?t { ${types} } ?p wdt:P31 ?t .`
+    const listed = (types: string) => `${typed(types)} ?p wikibase:sitelinks ?s FILTER(?s >= 1) ?w schema:about ?p ; schema:isPartOf <https://en.wikipedia.org/> .`
+    const shows = 'wd:Q15416 wd:Q1407245 wd:Q1484397 wd:Q3421644 wd:Q336181 wd:Q10676514 wd:Q7603925 wd:Q11664270 wd:Q11086742 wd:Q182415 wd:Q14346334 wd:Q1358344'
+    const specials = 'wd:Q1261214 wd:Q123126551 wd:Q104775758'
     const kinds = [
-      { k: 'f' as const, cls: 'Q11424', min: 6 },
-      { k: 's' as const, cls: 'Q5398426', min: 4 },
+      { k: 'f' as const, tag: 'specials', main: listed(specials), any: typed(specials) },
+      { k: 's' as const, tag: 'shows', main: listed(shows), any: typed(shows) },
+      { k: 'f' as const, tag: 'f', main: scope('Q11424', 6), any: tree('Q11424'), minor: minor('Q11424') },
+      { k: 's' as const, tag: 's', main: scope('Q5398426', 4), any: tree('Q5398426'), minor: minor('Q5398426') },
     ]
     const found = await Promise.all(
-      kinds.map(async ({ k, cls, min }) => {
-        const main = scope(cls, min)
-        const any = `?p wdt:P31/wdt:P279* wd:${cls} .`
+      kinds.map(async ({ k, tag, main, any, minor }) => {
         const [d, more, small, original, released, started, ended, country] = await Promise.all([
-          describe(`movies-${k}`, main, CORE_LANGS),
-          sparql(`movies-${k}-more-langs`, `SELECT DISTINCT ?p ?l WHERE { ${main} FILTER(?s >= 20) ?p rdfs:label ?l ${inLangs(MORE_LANGS)} }`),
-          sparql(`movies-${k}-minor`, `SELECT DISTINCT ?p ?l ?s WHERE { ${minor(cls)} ?p rdfs:label ?l FILTER(LANG(?l)="en") }`),
-          sparql(`movies-${k}-original`, `SELECT DISTINCT ?p ?l WHERE { ${main} ?p wdt:P1476 ?l }`),
-          sparql(`movies-${k}-released`, `SELECT ?p (MIN(YEAR(?d)) AS ?y) WHERE { ${any} ?p wdt:P577 ?d } GROUP BY ?p`),
-          sparql(`movies-${k}-started`, `SELECT ?p (MIN(YEAR(?d)) AS ?y) WHERE { ${any} ?p wdt:P580 ?d } GROUP BY ?p`),
-          sparql(`movies-${k}-ended`, `SELECT ?p (MAX(YEAR(?d)) AS ?y) WHERE { ${any} ?p wdt:P582 ?d } GROUP BY ?p`),
-          sparql(`movies-${k}-country`, `SELECT DISTINCT ?p ?c WHERE { ${any} ?p wdt:P495/wdt:P297 ?c }`),
+          describe(`movies-${tag}`, main, CORE_LANGS),
+          sparql(`movies-${tag}-more-langs`, `SELECT DISTINCT ?p ?l WHERE { ${main} FILTER(?s >= 20) ?p rdfs:label ?l ${inLangs(MORE_LANGS)} }`),
+          !minor ? [] : sparql(`movies-${tag}-minor`, `SELECT DISTINCT ?p ?l ?s WHERE { ${minor} ?p rdfs:label ?l FILTER(LANG(?l)="en") }`),
+          sparql(`movies-${tag}-original`, `SELECT DISTINCT ?p ?l WHERE { ${main} ?p wdt:P1476 ?l }`),
+          sparql(`movies-${tag}-released`, `SELECT ?p (MIN(YEAR(?d)) AS ?y) WHERE { ${any} ?p wdt:P577 ?d } GROUP BY ?p`),
+          sparql(`movies-${tag}-started`, `SELECT ?p (MIN(YEAR(?d)) AS ?y) WHERE { ${any} ?p wdt:P580 ?d } GROUP BY ?p`),
+          sparql(`movies-${tag}-ended`, `SELECT ?p (MAX(YEAR(?d)) AS ?y) WHERE { ${any} ?p wdt:P582 ?d } GROUP BY ?p`),
+          sparql(`movies-${tag}-country`, `SELECT DISTINCT ?p ?c WHERE { ${any} ?p wdt:P495/wdt:P297 ?c }`),
         ])
         return { k, d, more: group(more), small, original: group(original), released: single(released), started: single(started), ended: single(ended), countries: group(country) }
       }),
@@ -180,7 +187,8 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
       for (const [id, fame] of ranked) {
         const originals = src.original.get(id) ?? []
         const name = src.d.label.get(id) ?? originals.find(usable) ?? src.d.other.get(id)?.find(usable)
-        if (!usable(name)) continue
+        // "91st Academy Awards" is an evening, not a show.
+        if (!usable(name) || /^\d+(st|nd|rd|th) .*(awards?|ceremony)/i.test(name)) continue
         const official = aliasList(name, originals, 2)
         const all = aliasList(name, [...official, ...(src.d.alt.get(id) ?? []), ...(src.d.other.get(id) ?? []), ...(src.more.get(id) ?? [])], 12)
         add(src, id, name, fame, all, official.length)
