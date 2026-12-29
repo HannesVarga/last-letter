@@ -14,6 +14,8 @@ export interface PastGame {
   at: number
   answers: number
   reason: LoseReason
+  /** Played with the chaos wheel. */
+  chaos?: boolean
 }
 
 export const KEEP_MS = 7 * 86_400_000
@@ -33,7 +35,7 @@ export function record(view: GameView) {
   const { winner, loser, reason } = view.result
   const beaten = view.players.filter((p) => p.out).sort((a, b) => a.out!.place - b.out!.place).map((p) => p.name)
   save('history', [
-    { id: view.id, winner: view.players[winner].name, loser: view.players[loser].name, beaten, category: view.category, mode: view.mode, at: Date.now(), answers: view.chain.length, reason },
+    { id: view.id, winner: view.players[winner].name, loser: view.players[loser].name, beaten, category: view.category, mode: view.mode, at: Date.now(), answers: view.chain.length, reason, ...(view.settings.chaos ? { chaos: true } : {}) },
     ...games,
   ].slice(0, 200))
 }

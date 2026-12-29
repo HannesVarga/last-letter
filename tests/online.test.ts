@@ -48,6 +48,7 @@ class Client {
   resume = (ticket: Ticket) => new Promise<JoinReply>((r) => this.socket.emit('resume', ticket, r))
   start = () => new Promise<Reply>((r) => this.socket.emit('start', r))
   pick = (c: string) => new Promise<Reply>((r) => this.socket.emit('category', c as never, r))
+  set = (s: unknown) => new Promise<Reply>((r) => this.socket.emit('settings', s as never, r))
   lobby = () => new Promise<Reply>((r) => this.socket.emit('lobby', r))
   act = (a: Action) => new Promise<Reply>((r) => this.socket.emit('act', a, r))
 }
@@ -226,6 +227,54 @@ describe('bigger rooms', () => {
     await a.start()
     await late.until(() => late.room.playing === 2)
     assert.equal(late.room.game!.players.length, 3)
+  })
+})
+
+describe('settings', () => {
+  test('the host sets them, everyone sees them, and nonsense is replaced', async () => {
+    const [a, b] = [new Client(), new Client()]
+    const made = await a.create('Ada')
+    assert.ok(made.ok)
+    assert.ok((await b.join(made.ticket.code, 'Bo')).ok)
+    assert.equal((await b.set({ time: 10 })).ok, false)
+    assert.deepEqual(await a.set({ time: 20, lives: 3, chaos: 'lots', wheel: [1, null] }), { ok: true })
+    await b.until(() => b.room.settings.time === 20)
+    assert.deepEqual([b.room.settings.lives, b.room.settings.chaos, b.room.settings.wheel.length], [3, 0, 13])
+    assert.deepEqual(await a.set('nonsense'), { ok: true })
+    await b.until(() => b.room.settings.time === 0)
+    await a.pick('countries')
+    await a.set({ time: 10 })
+    await a.start()
+    await b.until(() => b.room.game)
+    assert.equal(b.room.game!.timer!.total, 10_000)
+    assert.equal((await a.set({ time: 0 })).ok, false, 'not during a game')
+  })
+
+  test('a chaos game: everyone sees the same wheel, and it starts by itself or by the player', async () => {
+    const [a, b] = [new Client(), new Client()]
+    const made = await a.create('Ada')
+    assert.ok(made.ok)
+    assert.ok((await b.join(made.ticket.code, 'Bo')).ok)
+    await a.pick('countries')
+    await a.set({ chaos: 1, wheel: ['detour'] })
+    await a.start()
+    await b.until(() => b.room.game?.spin)
+    assert.deepEqual(b.room.game!.spin!.rule, { id: 'detour', category: 'capitals' })
+    assert.equal((await a.act({ type: 'ready' })).ok, false)
+    await new Promise((r) => setTimeout(r, 3_900))
+    assert.deepEqual(await a.act({ type: 'ready' }), { ok: true })
+    await a.act({ type: 'submit', text: 'Stockholm' })
+    await b.until(() => b.room.game!.chain.length === 1)
+    assert.deepEqual([b.room.game!.current, b.room.game!.category, b.room.game!.chain[0].category], ['capitals', 'countries', 'capitals'])
+  })
+
+  test('the host can go straight into the next game', async () => {
+    const { a, b } = await pair()
+    await a.act({ type: 'give-up' })
+    await b.until(() => b.room.game!.result)
+    assert.equal((await b.start()).ok, false)
+    assert.deepEqual(await a.start(), { ok: true })
+    await b.until(() => b.room.game!.phase === 'play' && b.room.game!.turn === 1)
   })
 })
 

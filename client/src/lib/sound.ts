@@ -76,6 +76,25 @@ const sounds = {
     knock(ctx, 2600, 0.3, 0.015)
     tone(ctx, { from: 1150, to: 900, length: 0.025, type: 'square', gain: 0.018 })
   },
+  /** The wheel stops: a quick, slightly crooked fanfare. */
+  chaos(ctx: AudioContext) {
+    ;[392, 523.25, 466.16, 739.99].forEach((f, i) => tone(ctx, { at: i * 0.08, from: f, to: f * 1.03, length: i === 3 ? 0.4 : 0.1, type: 'square', gain: 0.05 }))
+    tone(ctx, { at: 0.24, from: 1479.98, length: 0.35, gain: 0.08 })
+  },
+  /** The bomb's slow tick, lower than the countdown's. */
+  fuse(ctx: AudioContext) {
+    knock(ctx, 900, 0.35, 0.025)
+    tone(ctx, { from: 420, to: 330, length: 0.04, type: 'triangle', gain: 0.07 })
+  },
+  boom(ctx: AudioContext) {
+    knock(ctx, 120, 2.2, 0.7)
+    knock(ctx, 500, 0.9, 0.35)
+    tone(ctx, { from: 150, to: 32, length: 0.75, gain: 0.45 })
+  },
+  hurt(ctx: AudioContext) {
+    tone(ctx, { from: 440, to: 220, length: 0.18, type: 'triangle', gain: 0.2 })
+    tone(ctx, { at: 0.14, from: 294, to: 147, length: 0.28, type: 'triangle', gain: 0.18 })
+  },
   win(ctx: AudioContext) {
     ;[523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
       tone(ctx, { at: i * 0.11, from: f, length: i === 3 ? 0.7 : 0.22, type: 'triangle', gain: 0.2 })

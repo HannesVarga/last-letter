@@ -1,5 +1,6 @@
 import type { ReactNode, SVGProps } from 'react'
 import type { Category } from '../../../shared/pack.ts'
+import type { ChaosId } from '../../../shared/settings.ts'
 
 /** One drawing style for every icon: 24px grid, chunky round strokes. */
 function icon(children: ReactNode) {
@@ -44,6 +45,25 @@ const Mic = icon(<><rect x="8.800" y="3" width="6.400" height="11" rx="3.200" />
 
 export const CATEGORY_ICONS: Record<Category, ReturnType<typeof icon>> = {
   footballers: Ball, actors: Masks, movies: Film, countries: Pin, capitals: Landmark, songs: Note, artists: Mic,
+}
+
+export const Heart = icon(<path d="M12 20C6.500 16 3.500 12.800 3.500 9.200A4.400 4.400 0 0 1 12 7.600a4.400 4.400 0 0 1 8.500 1.600C20.500 12.800 17.500 16 12 20Z" />)
+export const Wheel = icon(<><circle cx="12" cy="12" r="9" /><path d="M12 3v18M3 12h18M5.700 5.700l12.600 12.600M18.300 5.700 5.700 18.300" strokeWidth={1.800} /></>)
+
+export const CHAOS_ICONS: Record<ChaosId, ReturnType<typeof icon>> = {
+  bomb: icon(<><circle cx="10.500" cy="14" r="7" /><path d="m15.500 9 1.800-1.800c1-1.500 2.200-1.700 3.700-1M7.300 13a3.300 3.300 0 0 1 2.500-2.500" /></>),
+  long: icon(<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4" />),
+  rewind: icon(<path d="M11 6l-7.500 6 7.500 6V6ZM20.500 6 13 12l7.500 6V6Z" />),
+  jackpot: icon(<><path d="M4.500 11v9.500h15V11M3 7.500h18V11H3V7.500ZM12 7.500v13" /><path d="M12 7.500C10.500 3 5.500 3.500 6.800 6.200c.5 1 2.200 1.300 5.200 1.300 3 0 4.700-.3 5.200-1.300C18.500 3.500 13.500 3 12 7.500Z" /></>),
+  rush: icon(<path d="M13 2.500 5 13.500h6l-1 8 9-11.500h-6.500L13 2.500Z" />),
+  fog: icon(<><path d="M3 12c2.500-4.300 5.500-6.500 9-6.500s6.500 2.200 9 6.500c-2.500 4.300-5.500 6.500-9 6.500S5.500 16.300 3 12Z" /><path d="m4 4 16 16" /></>),
+  ban: icon(<><circle cx="12" cy="12" r="9" /><path d="m5.700 5.700 12.600 12.600" /></>),
+  detour: icon(<path d="M11 21V3M11 5h6.500L20 7.500 17.500 10H11M11 11.500H6L3.500 14 6 16.500h5" />),
+  double: icon(<path d="m3.500 9 6 6.500M9.500 9l-6 6.500M13.500 9.500a3.200 3.200 0 1 1 5.600 2.100L13.500 18h7" />),
+  short: icon(<path d="M2.500 12H9M15 12h6.500M5.500 8.500 9 12l-3.500 3.500M18.500 8.500 15 12l3.500 3.500" />),
+  roulette: icon(<path d="M3 7h3.500l9 10H21M3 17h3.500l2.700-3M12.700 10l2.800-3H21M18.300 4.300 21 7l-2.700 2.700M18.300 14.300 21 17l-2.700 2.700" />),
+  second: icon(<><rect x="3" y="9.500" width="8" height="10" rx="2" /><rect x="14" y="9.500" width="7" height="10" rx="2" strokeDasharray="2.500 3.200" /><path d="M7 2.500V6M5 4.500l2 2 2-2" /></>),
+  dip: icon(<><path d="M4 11h16l-1.800 8.500H5.800L4 11Z" /><path d="M9.800 5a2.300 2.300 0 1 1 3.300 2.100c-.7.400-1.100.7-1.100 1.400" /><path d="M2.500 11h19" /></>),
 }
 
 /** The four-pointed sparkle used as decoration. */

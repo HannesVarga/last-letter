@@ -41,7 +41,7 @@ for (const [category, cases] of Object.entries(expected) as [Category, [string, 
     })
     if (category === 'footballers') {
       test('finds one clear correction', () => {
-        for (const [typed, right] of [['Zltaan', 'Zlatan'], ['Ibrahimovc', 'Ibrahimović'], ['Beckhamm', 'Beckham'], ['Andrea Prlo', 'Andrea Pirlo']]) assert.equal(book.nearest(typed, null)?.text, right)
+        for (const [typed, right] of [['Zltaan', 'Zlatan'], ['Ibrahimovc', 'Ibrahimović'], ['Beckhamm', 'Beckham'], ['Andrea Prlo', 'Andrea Pirlo']]) assert.equal(book.nearest(typed)?.text, right)
       })
       test('plays the chain from the brief', () => {
         const g = play(book)

@@ -167,6 +167,7 @@ export function createApp(options: { reconnectMs?: number } = {}): HttpServer {
     }))
 
     socket.on('category', (category, reply) => guard<Reply>(reply, messages, socket.id, inRoom((r) => r.setCategory(socket.id, category))))
+    socket.on('settings', (settings, reply) => guard<Reply>(reply, messages, socket.id, inRoom((r) => r.setSettings(socket.id, settings))))
     socket.on('start', (reply) => guard<Reply>(reply, messages, socket.id, inRoom((r) => r.start(socket.id))))
     socket.on('lobby', (reply) => guard<Reply>(reply, messages, socket.id, inRoom((r) => r.toLobby(socket.id))))
     socket.on('act', (action, reply) => guard<Reply>(reply, messages, socket.id, inRoom((r) => {

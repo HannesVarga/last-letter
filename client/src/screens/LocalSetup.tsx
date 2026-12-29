@@ -2,11 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import { MAX_PLAYERS, MIN_PLAYERS, type Seat } from '../../../shared/engine.ts'
 import type { Category } from '../../../shared/pack.ts'
+import { cleanSettings, type Settings } from '../../../shared/settings.ts'
 import { offlineState, saveAll, type OfflineState } from '../lib/packs.ts'
 import { load, save } from '../lib/store.ts'
+import type { LocalSetupChoice } from '../lib/useLocalGame.ts'
 import { Avatar } from '../ui/Avatars.tsx'
 import { CategoryPicker } from '../ui/bits.tsx'
 import { Back, Check, Download, Plus } from '../ui/Icons.tsx'
+import { SettingsPanel } from '../ui/Settings.tsx'
 import { NameField, nameOf, type NameValue } from '../ui/NameField.tsx'
 
 function OfflineNote() {
@@ -47,9 +50,10 @@ function distinct(names: string[]): string[] {
   })
 }
 
-export function LocalSetup({ onBack, onStart }: { onBack: () => void; onStart: (category: Category, names: string[]) => Promise<void> }) {
+export function LocalSetup({ onBack, onStart }: { onBack: () => void; onStart: (setup: LocalSetupChoice) => Promise<void> }) {
   const [names, setNames] = useState<NameValue[]>(() => load('local-names', [NOBODY, NOBODY]))
   const [category, setCategory] = useState<Category>(() => load('category', 'footballers'))
+  const [settings, setSettings] = useState<Settings>(() => cleanSettings(load('settings', null)))
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -62,10 +66,11 @@ export function LocalSetup({ onBack, onStart }: { onBack: () => void; onStart: (
     if (ready.length < names.length) return
     save('local-names', names)
     save('category', category)
+    save('settings', settings)
     setBusy(true)
     setError(null)
     try {
-      await onStart(category, distinct(ready))
+      await onStart({ category, names: distinct(ready), settings })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start the game.')
       setBusy(false)
@@ -92,6 +97,7 @@ export function LocalSetup({ onBack, onStart }: { onBack: () => void; onStart: (
           )}
         </div>
         <CategoryPicker value={category} onChange={setCategory} disabled={busy} />
+        <SettingsPanel value={settings} onChange={setSettings} />
         {error && <p className="field-error" role="alert">{error}</p>}
         <button type="submit" className="button primary big" disabled={busy}>{busy ? `Loading ${CATEGORY_INFO[category].many}…` : 'Start game'}</button>
         <OfflineNote />

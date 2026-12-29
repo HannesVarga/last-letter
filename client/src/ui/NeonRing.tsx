@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react'
-import { COUNTDOWN_MS } from '../../../shared/engine.ts'
 import { sound } from '../lib/sound.ts'
 
 const R = 42
@@ -7,6 +6,8 @@ const LENGTH = 2 * Math.PI * R
 
 interface Props {
   left: number
+  /** What a full ring stands for. */
+  total: number
   paused: boolean
   /** performance.now() when `left` was measured. */
   at: number
@@ -16,7 +17,7 @@ interface Props {
 }
 
 /** The countdown. Always computed from the deadline, so it cannot drift. */
-export function NeonRing({ left, paused, at, audible = false, size = 'large' }: Props) {
+export function NeonRing({ left, total, paused, at, audible = false, size = 'large' }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const arc = useRef<SVGCircleElement>(null)
   const digits = useRef<HTMLSpanElement>(null)
@@ -30,16 +31,17 @@ export function NeonRing({ left, paused, at, audible = false, size = 'large' }: 
       if (seconds !== shown) {
         if (digits.current) digits.current.textContent = String(seconds)
         if (root.current) root.current.dataset.tone = seconds > 5 ? 'go' : seconds > 3 ? 'hurry' : 'last'
-        if (audible && !paused && seconds > 0) sound('tick')
+        // A whole minute of ticking would drive everyone mad.
+        if (audible && !paused && seconds > 0 && seconds <= (total > 10_000 ? 5 : 10)) sound('tick')
         shown = seconds
       }
       // The gap opens at twelve o'clock and grows clockwise.
-      arc.current?.style.setProperty('stroke-dashoffset', String(-LENGTH * (1 - now / COUNTDOWN_MS)))
+      arc.current?.style.setProperty('stroke-dashoffset', String(-LENGTH * (1 - now / total)))
       if (!paused && now > 0) frame = requestAnimationFrame(draw)
     }
     draw()
     return () => cancelAnimationFrame(frame)
-  }, [left, paused, at, audible])
+  }, [left, total, paused, at, audible])
 
   return (
     <div ref={root} className={`ring ring-${size}`} data-tone="go" role="timer" aria-label={paused ? 'Countdown paused' : 'Countdown running'}>

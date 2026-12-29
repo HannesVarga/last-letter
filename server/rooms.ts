@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto'
 import type { AnswerBook } from '../shared/answers.ts'
 import { Game, MAX_PLAYERS, MIN_PLAYERS, WATCHING, type Action, type Reply, type Seat } from '../shared/engine.ts'
 import { CATEGORIES, type Category } from '../shared/pack.ts'
+import { CLASSIC, cleanSettings, DETOURS, type Settings } from '../shared/settings.ts'
 import { CODE_ALPHABET, CODE_LENGTH, RECONNECT_MS, type RoomView, type Ticket } from '../shared/protocol.ts'
 
 interface Player {
@@ -32,6 +33,7 @@ export class Room {
   /** Everyone in the room. The first one is the host. */
   private players: Player[] = []
   private category: Category = 'footballers'
+  private settings: Settings = CLASSIC
   private starter: Seat = 0
   private game: Game | null = null
   private starting = false
@@ -100,16 +102,25 @@ export class Room {
     return OK
   }
 
+  setSettings(connection: string, settings: unknown): Reply {
+    if (!this.isHost(connection)) return no('Only the host changes the settings.')
+    if (this.game && !this.game.over) return no('The game has already started.')
+    this.settings = cleanSettings(settings)
+    this.broadcast()
+    return OK
+  }
+
   async start(connection: string): Promise<Reply> {
     if (!this.isHost(connection)) return no('Only the host can start the game.')
     if (this.starting || (this.game && !this.game.over)) return no('The game has already started.')
     if (this.players.length < MIN_PLAYERS) return no('Wait for someone to join.')
     this.starting = true
     try {
-      const book = await this.hooks.book(this.category)
+      const { settings } = this
+      const [book, ...detours] = await Promise.all([this.category, ...(settings.chaos ? DETOURS : [])].map(this.hooks.book))
       if (this.players.length < MIN_PLAYERS) return no('Everyone else left.')
       this.players.forEach((p, i) => Object.assign(p, { seat: i, watching: false }))
-      this.game = new Game(book, { mode: 'online', names: this.players.map((p) => p.name), starter: this.starter })
+      this.game = new Game(book, { mode: 'online', names: this.players.map((p) => p.name), starter: this.starter, settings, detours })
       this.starter = ((this.starter + 1) % this.players.length) as Seat
       this.abandonedBy = null
     } finally {
@@ -208,6 +219,7 @@ export class Room {
       names: places.map((p) => p?.name ?? null),
       connected: places.map((p) => !!p?.connection),
       category: this.category,
+      settings: this.settings,
       starter: this.starter,
       game: shown?.view(player.seat ?? WATCHING) ?? null,
       playing: player.seat,

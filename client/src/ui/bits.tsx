@@ -13,13 +13,14 @@ export function Logo({ onClick }: { onClick: () => void }) {
   )
 }
 
-/** A name with its first and last chain letters picked out. */
-export function Linked({ text, first = false, last = true }: { text: string; first?: boolean; last?: boolean }) {
+/** A name with its first and last chain letters picked out. `at` marks another letter than the last one. */
+export function Linked({ text, first = false, last = true, at }: { text: string; first?: boolean; last?: boolean; at?: number }) {
   if (!isLatin(text)) return <>{text}</>
   const chars = [...text]
   const isLetter = (c: string) => /[a-z]/.test(fold(c))
   const a = first ? chars.findIndex(isLetter) : -1
-  const z = last ? chars.findLastIndex(isLetter) : -1
+  const upTo = (i: number) => fold(chars.slice(0, i + 1).join('')).replace(/[^a-z]/g, '').length
+  const z = at !== undefined ? chars.findIndex((c, i) => isLetter(c) && upTo(i) > at) : last ? chars.findLastIndex(isLetter) : -1
   return <>{chars.map((c, i) => (i === z ? <mark key={i} className="hit out">{c}</mark> : i === a ? <mark key={i} className="hit in">{c}</mark> : c))}</>
 }
 

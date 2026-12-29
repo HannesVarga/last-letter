@@ -210,14 +210,14 @@ export class AnswerBook {
     return all.filter((m) => m.official || m.answer.fame > top)
   }
 
-  /** The single clear answer one typing slip away, or null. */
-  nearest(text: string, letter: string | null): Match | null {
+  /** The single clear answer one typing slip away that `fits`, or null. */
+  nearest(text: string, fits: (match: Match) => boolean = () => true): Match | null {
     const key = keyOf(text)
     if (key.length < 5) return null
     const best = new Map<string, Match>()
     for (const candidate of new Set(oneEditAway(key))) {
       const match = this.matches(candidate)[0]
-      if (!match || (letter && chainLetters(match).first !== letter)) continue
+      if (!match || !fits(match)) continue
       const same = best.get(match.answer.id)
       if (!same || match.score > same.score) best.set(match.answer.id, match)
     }
@@ -227,15 +227,32 @@ export class AnswerBook {
   }
 
   /** Letters that still have a playable answer. */
-  openLetters(blocked: (answer: Answer) => boolean): string[] {
-    return [...this.byLetter.keys()].filter((l) => this.hasUnused(l, blocked)).sort()
+  openLetters(blocked: (answer: Answer) => boolean, special?: Special): string[] {
+    if (!special?.backwards) return [...this.byLetter.keys()].filter((l) => this.hasUnused(l, blocked, special)).sort()
+    const found = new Set<string>()
+    for (const list of this.byLetter.values()) this.search(list, blocked, special, (word) => { found.add(word.at(-1)!); return false })
+    return [...found].sort()
   }
 
-  hasUnused(letter: string, blocked: (answer: Answer) => boolean): boolean {
-    return Array.prototype.some.call(this.byLetter.get(letter) ?? [], (i: number) => {
+  hasUnused(letter: string, blocked: (answer: Answer) => boolean, special?: Special): boolean {
+    if (special?.backwards) return [...this.byLetter.values()].some((list) => this.search(list, blocked, special, (word) => word.at(-1) === letter))
+    const list = this.byLetter.get(letter) ?? []
+    if (special) return this.search(list, blocked, special, () => true)
+    return Array.prototype.some.call(list, (i: number) => {
       const [id, name, fame, , meta = {}] = this.entry(i)
       return !blocked({ id, name, fame, meta })
     })
+  }
+
+  /** Looks through the best-known entries of a list for one that a special rule allows. */
+  private search(list: ArrayLike<number>, blocked: (answer: Answer) => boolean, special: Special, found: (word: string) => boolean): boolean {
+    const end = Math.min(list.length, special.backwards ? SEARCH_BACKWARDS : SEARCH)
+    for (let n = 0; n < end; n++) {
+      const [id, name, fame, , meta = {}] = this.entry(list[n])
+      const word = lettersOf(name)
+      if (special.allows(word) && !blocked({ id, name, fame, meta }) && found(word)) return true
+    }
+    return false
   }
 
   get(id: string): Answer | null {
@@ -249,12 +266,28 @@ export class AnswerBook {
 
 export const MIN_LISTENERS = 50_000
 
+/** What a chaos mode asks of answers, when looking for letters that can still be played. */
+export interface Special {
+  /** Answers end with the letter instead of starting with it. */
+  backwards: boolean
+  allows: (word: string) => boolean
+}
+/**
+ * How many entries per letter that search looks at. The best-known ones come
+ * first, so a letter that fails has nothing left that players would know.
+ */
+const SEARCH = 3_000
+const SEARCH_BACKWARDS = 300
+
+/** Only the letters, in capitals: "CR7" becomes "CR" and "Kanté" becomes "KANTE". */
+export function lettersOf(text: string): string {
+  return fold(text).replace(/[^a-z]+/g, '').toUpperCase()
+}
+
 /**
  * The letters an accepted answer chains with. Titles in other scripts, such as
  * 오징어 게임, use the answer's main name ("Squid Game") instead.
  */
-export function chainLetters(match: Pick<Match, 'text' | 'answer'>): { first: string | null; last: string | null } {
-  const text = isLatin(match.text) && firstLetter(match.text) ? match.text : match.answer.name
-  const letters = fold(text).match(/[a-z]/g)
-  return { first: letters?.[0].toUpperCase() ?? null, last: letters?.at(-1)!.toUpperCase() ?? null }
+export function chainWord(match: Pick<Match, 'text' | 'answer'>): string {
+  return (isLatin(match.text) && lettersOf(match.text)) || lettersOf(match.answer.name)
 }

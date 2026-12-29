@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { WATCHING } from '../../shared/engine.ts'
-import type { Category } from '../../shared/pack.ts'
 import { cleanCode } from '../../shared/protocol.ts'
 import { record } from './lib/history.ts'
 import type { Session } from './lib/session.ts'
@@ -20,22 +19,25 @@ import { Exit, Help, Moon, SoundOff, SoundOn, Sun } from './ui/Icons.tsx'
 
 /** Sounds and history follow the game itself, wherever it runs. */
 function useGameEvents(session: Session | null) {
-  const before = useRef<{ id: string; answers: number; over: boolean; out: number; lost: boolean } | null>(null)
+  const before = useRef<{ id: string; answers: number; over: boolean; out: number; lost: boolean; lives: number; bomb: boolean } | null>(null)
   const view = session?.view
   const you = session?.you ?? null
   useEffect(() => {
     if (!view) return void (before.current = null)
     const now = {
       id: view.id, answers: view.chain.length, over: view.phase === 'over', out: view.players.filter((p) => p.out).length,
+      lives: view.players.reduce((n, p) => n + p.lives, 0), bomb: view.rule?.id === 'bomb',
       lost: typeof you === 'number' && !!view.players[you].out,
     }
     const last = before.current
     before.current = now
     if (now.over && you !== WATCHING) record(view)
     if (last?.id !== now.id) return
+    if (last.bomb && now.lives < last.lives && (!now.bomb || view.result?.reason === 'bomb')) sound('boom')
     if (now.lost && !last.lost) sound('lose')
     else if (now.over && !last.over) sound(now.lost ? 'pop' : 'win')
     else if (now.out > last.out) sound(you === null ? 'lose' : 'pop')
+    else if (now.lives < last.lives) sound('hurt')
     else if (now.answers > last.answers) sound('pop')
   }, [view, you])
 }
@@ -99,16 +101,17 @@ export function App() {
   }, [room, online.leave, local.stop])
   const askHome = () => (active ? setPopup('leave') : goHome())
 
-  const startLocal = useCallback((category: Category, names: string[]) => local.start(category, names), [local.start])
+  // Anyone can go on at one device; online, that is up to the host.
+  const again = !room ? local.again : room.you === 0 && room.names.filter(Boolean).length > 1 ? online.start : undefined
 
   let content
   if (online.resuming && !room) content = <main className="setup"><h1>Getting you back in…</h1></main>
   else if (session) {
     content = active
       ? <GameScreen key={session.view.id} session={session} lost={!!room && online.lost} away={room?.away ?? []} />
-      : <GameOver session={session} onHistory={() => setPopup('history')} onHome={goHome} onNewGame={() => { if (room) void online.lobby(); else { local.stop(); setScreen('local') } }} />
+      : <GameOver session={session} onAgain={again} onHistory={() => setPopup('history')} onHome={goHome} onNewGame={() => { if (room) void online.lobby(); else { local.stop(); setScreen('local') } }} />
   } else if (room) content = <Lobby room={room} online={online} onLeave={goHome} />
-  else if (screen === 'local') content = <LocalSetup onBack={goHome} onStart={startLocal} />
+  else if (screen === 'local') content = <LocalSetup onBack={goHome} onStart={local.start} />
   else if (screen === 'online' || online.message) content = <OnlineEntry online={online} invite={invite} onBack={() => { online.leave(); goHome() }} />
   else content = <Home onOnline={() => setScreen('online')} onLocal={() => setScreen('local')} onHistory={() => setPopup('history')} />
 

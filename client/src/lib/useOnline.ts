@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import type { Action, Reply } from '../../../shared/engine.ts'
 import type { Category } from '../../../shared/pack.ts'
+import type { Settings } from '../../../shared/settings.ts'
 import type { ClientEvents, JoinReply, RoomView, ServerEvents, Ticket } from '../../../shared/protocol.ts'
 
 const TICKET = 'last-letter:ticket'
@@ -104,6 +105,8 @@ export function useOnline() {
   const lobby = useCallback(() => ask((s) => s.timeout(5_000).emitWithAck('lobby')), [ask])
   const setCategory = useCallback((c: Category) => ask((s) => s.timeout(5_000).emitWithAck('category', c)), [ask])
 
+  const setSettings = useCallback((settings: Settings) => ask((s) => s.timeout(5_000).emitWithAck('settings', settings)), [ask])
+
   const leave = useCallback(() => {
     socket.current?.emit('leave')
     // Give the message a moment to go out before closing the connection.
@@ -113,7 +116,7 @@ export function useOnline() {
     forget(null)
   }, [forget])
 
-  return { room, lost, message, resuming, waking, create, join, start, act, lobby, setCategory, leave, clearMessage: () => setMessage(null) }
+  return { room, lost, message, resuming, waking, create, join, start, act, lobby, setCategory, setSettings, leave, clearMessage: () => setMessage(null) }
 }
 
 export type Online = ReturnType<typeof useOnline>

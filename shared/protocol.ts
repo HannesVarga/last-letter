@@ -1,5 +1,6 @@
 import type { Action, GameView, Reply, Seat } from './engine.ts'
 import type { Category } from './pack.ts'
+import type { Settings } from './settings.ts'
 
 export const CODE_LENGTH = 8
 /** No 0/O, 1/I/L: codes get read aloud. */
@@ -15,6 +16,7 @@ export interface RoomView {
   names: (string | null)[]
   connected: boolean[]
   category: Category
+  settings: Settings
   /** Who makes the first move of the next game. */
   starter: Seat
   game: GameView | null
@@ -39,6 +41,7 @@ export interface ClientEvents {
   join: (code: string, name: string, reply: (r: JoinReply) => void) => void
   resume: (ticket: Ticket, reply: (r: JoinReply) => void) => void
   category: (category: Category, reply: (r: Reply) => void) => void
+  settings: (settings: Settings, reply: (r: Reply) => void) => void
   start: (reply: (r: Reply) => void) => void
   act: (action: Action, reply: (r: Reply) => void) => void
   lobby: (reply: (r: Reply) => void) => void

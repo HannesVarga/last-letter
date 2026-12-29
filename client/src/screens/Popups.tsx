@@ -10,13 +10,13 @@ import { NeonRing } from '../ui/NeonRing.tsx'
 
 function Ring({ session }: { session: Session }) {
   const { timer } = session.view
-  return timer && <NeonRing left={timer.left} paused={timer.paused} at={session.at} size="small" />
+  return timer && <NeonRing left={timer.left} total={timer.total} paused={timer.paused} at={session.at} size="small" />
 }
 
 /** "Which Supernatural?" */
 export function ChoosePopup({ session }: { session: Session }) {
   const { view, act } = session
-  const songs = view.category === 'songs'
+  const songs = view.current === 'songs'
   return (
     <Dialog title={songs ? 'Whose version?' : 'Which one?'} onClose={() => void act({ type: 'choose', id: null })} aside={<Ring session={session} />}>
       <p>{songs ? 'Several artists have a song with that title.' : 'More than one title has that name.'}</p>
@@ -24,7 +24,7 @@ export function ChoosePopup({ session }: { session: Session }) {
         {view.options.map((o, i) => (
           <li key={o.id}>
             <button type="button" className="option" data-focus={i === 0 || undefined} onClick={() => void act({ type: 'choose', id: o.id })}>
-              <Art category={view.category} id={o.id} name={o.title} size="thumb" />
+              <Art category={view.current} id={o.id} name={o.title} size="thumb" />
               <span><strong>{o.by ?? o.title}</strong><small>{[songs ? o.title : o.kind === 's' ? 'Series' : 'Film', o.year, o.country && regionName(o.country)].filter(Boolean).join(' · ')}</small></span>
             </button>
           </li>
@@ -37,8 +37,8 @@ export function ChoosePopup({ session }: { session: Session }) {
 /** The players who judge an answer: everyone still in the game except its author. */
 const judgesOf = (view: GameView, author: Seat) => view.players.flatMap((p, seat) => (p.out || seat === author ? [] : [{ name: p.name, seat: seat as Seat }]))
 
-/** The player explains an answer we could not find. */
-export function ProvePopup({ session, onClose }: { session: Session; onClose: () => void }) {
+/** The player explains an answer we could not find. The clock waits for a while, or runs on once that is used up. */
+export function ProvePopup({ session, onClose, onSent }: { session: Session; onClose: () => void; onSent: () => void }) {
   const { view, act } = session
   const [input, setInput] = useState<ProofInput>({ kind: 'niche', proof: '' })
   const [listeners, setListeners] = useState('')
@@ -46,16 +46,17 @@ export function ProvePopup({ session, onClose }: { session: Session; onClose: ()
   const attempt = view.attempt
   if (!attempt) return null
   const known = attempt.artist
-  const { proof } = CATEGORY_INFO[view.category]
+  const { proof } = CATEGORY_INFO[view.current]
+  const hurried = !!view.timer?.penalty
   const judges = judgesOf(view, view.turn)
   const asked = judges.length > 1 ? 'the others' : judges[0].name
   const correctionUsed = view.players[view.turn].correctionUsed
   const spelling = !known && input.kind === 'spelling'
-  const needsListeners = view.category === 'artists' && !spelling
+  const needsListeners = view.current === 'artists' && !spelling
 
   const send = async () => {
     const reply: Reply = await act({ type: 'propose', ...input, listeners: Number(listeners.replace(/[^\d]/g, '')) })
-    if (reply.ok) onClose()
+    if (reply.ok) onSent()
     else setError(reply.error)
   }
   return (
@@ -67,7 +68,7 @@ export function ProvePopup({ session, onClose }: { session: Session; onClose: ()
             <fieldset className="choice">
               <legend>What went wrong?</legend>
               <label className={input.kind === 'niche' ? 'on' : ''}><input type="radio" name="kind" checked={input.kind === 'niche'} onChange={() => setInput({ ...input, kind: 'niche' })} /><strong>It’s spelled right</strong><small>Count it exactly as typed</small></label>
-              <label className={`${input.kind === 'spelling' ? 'on' : ''} ${correctionUsed || view.timer ? 'off' : ''}`}><input type="radio" name="kind" disabled={correctionUsed || !!view.timer} checked={input.kind === 'spelling'} onChange={() => setInput({ ...input, kind: 'spelling' })} /><strong>I made a typo</strong><small>{correctionUsed ? 'You’ve used your one correction' : view.timer ? 'Not while the timer runs' : 'Uses your one correction'}</small></label>
+              <label className={`${input.kind === 'spelling' ? 'on' : ''} ${correctionUsed || hurried ? 'off' : ''}`}><input type="radio" name="kind" disabled={correctionUsed || hurried} checked={input.kind === 'spelling'} onChange={() => setInput({ ...input, kind: 'spelling' })} /><strong>I made a typo</strong><small>{correctionUsed ? 'You’ve used your one correction' : hurried ? 'Not after three misses' : 'Uses your one correction'}</small></label>
             </fieldset>
           )}
         <label htmlFor="proof">{proof.label}</label>
@@ -100,7 +101,7 @@ export function ReviewPopup({ session }: { session: Session }) {
   const judges = judgesOf(view, p.by)
   const several = judges.length > 1
   const pending = judges.filter((j) => !p.voted.includes(j.seat))
-  const { proof } = CATEGORY_INFO[view.category]
+  const { proof } = CATEGORY_INFO[view.current]
   const deciding = you === null || pending.some((j) => j.seat === you)
   const facts = (
     <dl className="facts">

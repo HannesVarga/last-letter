@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import { MAX_PLAYERS, MIN_PLAYERS, type Reply, type Seat } from '../../../shared/engine.ts'
+import { cleanSettings, CLASSIC, type Settings } from '../../../shared/settings.ts'
 import { cleanCode, CODE_LENGTH, type RoomView } from '../../../shared/protocol.ts'
 import { load, save } from '../lib/store.ts'
 import type { Online } from '../lib/useOnline.ts'
 import { Avatar } from '../ui/Avatars.tsx'
 import { CategoryPicker } from '../ui/bits.tsx'
 import { Back, CATEGORY_ICONS, Check, Copy, Link } from '../ui/Icons.tsx'
+import { SettingsPanel, SettingsTags } from '../ui/Settings.tsx'
 import { NameField, nameOf, type NameValue } from '../ui/NameField.tsx'
 
 export function OnlineEntry({ online, invite, onBack }: { online: Online; invite: string; onBack: () => void }) {
@@ -82,6 +84,15 @@ export function Lobby({ room, online, onLeave }: { room: RoomView; online: Onlin
   const count = room.names.filter((n) => n !== null).length
   const ready = count >= MIN_PLAYERS
   const Icon = CATEGORY_ICONS[room.category]
+  const change = (settings: Settings) => {
+    save('settings', settings)
+    void run(() => online.setSettings(settings))
+  }
+  // A new room starts with the settings its host used last time.
+  useEffect(() => {
+    const mine = cleanSettings(load('settings', null))
+    if (host && count === 1 && !room.abandonedBy && JSON.stringify(room.settings) === JSON.stringify(CLASSIC) && JSON.stringify(mine) !== JSON.stringify(CLASSIC)) void online.setSettings(mine)
+  }, [])
   const run = async (job: () => Promise<Reply>) => {
     setBusy(true)
     const reply = await job()
@@ -117,6 +128,7 @@ export function Lobby({ room, online, onLeave }: { room: RoomView; online: Onlin
         {host
           ? <CategoryPicker value={room.category} onChange={(c) => void run(() => online.setCategory(c))} />
           : <p className="picked"><Icon size={34} /><span><small>{room.names[0]} is picking the category</small><strong>{CATEGORY_INFO[room.category].label}</strong></span></p>}
+        {host ? <SettingsPanel value={room.settings} onChange={change} /> : <SettingsTags value={room.settings} />}
         {error && <p className="field-error" role="alert">{error}</p>}
         {host
           ? <button type="button" className="button primary big" disabled={!ready || busy || online.lost} onClick={() => void run(online.start)}>{!ready ? 'Waiting for someone to join' : busy ? 'Starting…' : `Start with ${count} players`}</button>

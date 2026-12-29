@@ -53,7 +53,38 @@ Settings are optional and listed in [.env.example](.env.example). The useful one
 - If the database doesn't know an answer, the player backs it up with a fact and the opponent decides. With three or four players, at least half of the others have to accept. One single-letter typo per player per game can be corrected the same way.
 - Each player can skip one turn and swap one letter.
 - Music artists need 50,000 monthly listeners on Spotify. Artists outside our ranking go to the other players, with a link to check.
-- If no answers are left on a letter, the game picks a new one. Online, a review that is ignored for a minute counts as accepted, so nobody can stall.
+- If no answers are left on a letter, or nobody can answer it, the game picks a new one. Online, a review that is ignored for a minute counts as accepted, so nobody can stall.
+
+### Settings
+
+These are the classic rules. Before a game, whoever sets it up can change them (online, the host):
+
+| Setting | Choices |
+| --- | --- |
+| Time per answer | off, 10, 15, 20, 30, 45 or 60 seconds. The clock waits up to 30 seconds while you write a proof |
+| Lives | 1, 2, 3 or 5. Running out of time or giving up costs one |
+| Skips and random letters | none, 1, 2 or 3 of each per player |
+| Unknown answers | the others vote, or they don't count |
+| Chaos wheel | off, or a spin every round, every 2 or every 3 rounds |
+
+### Chaos wheel
+
+The wheel spins at the start and then again and again. Each spin brings a special rule, and you can take modes off the wheel.
+
+| Mode | What it does |
+| --- | --- |
+| Hot potato | A hidden bomb ticks. Whoever has the turn when it goes off loses a life |
+| Rewind | Answers end with the letter, and their first letter is next |
+| Go long / Keep it short | Only long, or only short, answers count |
+| Forbidden letter | One letter may not appear anywhere in an answer |
+| Lights out | The last answer and its letter vanish after a few seconds |
+| Rush hour | The clock is cut in half, or set to 10 seconds |
+| Double trouble | Every turn takes two answers |
+| Detour | The category switches to countries or capital cities |
+| Almost last | The second-to-last letter is next |
+| Lucky dip | A random letter of the answer is next |
+| Who's next? | A random player goes next (three or four players) |
+| Jackpot | Everyone gets an extra skip and random letter |
 
 ## How it works
 

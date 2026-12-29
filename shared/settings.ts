@@ -1,0 +1,108 @@
+import { CATEGORY_INFO } from './categories.ts'
+import type { Category } from './pack.ts'
+
+/** Categories small enough to have at hand when the wheel sends players on a detour. */
+export const DETOURS: Category[] = ['countries', 'capitals']
+
+/** Every mode on the chaos wheel, in wheel order. */
+export const CHAOS = ['bomb', 'long', 'rewind', 'jackpot', 'rush', 'fog', 'ban', 'detour', 'double', 'short', 'roulette', 'second', 'dip'] as const
+export type ChaosId = (typeof CHAOS)[number]
+
+/** A mode as it applies right now, with the details that were drawn for it. */
+export interface Rule {
+  id: ChaosId
+  /** The forbidden letter. */
+  letter?: string
+  /** The fewest or most letters an answer may have. */
+  length?: number
+  seconds?: number
+  /** Where a detour goes. */
+  category?: Category
+}
+
+export const CHAOS_INFO: Record<ChaosId, { name: string; blurb: string }> = {
+  bomb: { name: 'Hot potato', blurb: 'A hidden bomb is ticking. Don’t be the one answering when it goes off.' },
+  long: { name: 'Go long', blurb: 'Only long answers count.' },
+  rewind: { name: 'Rewind', blurb: 'The chain runs backwards: answers have to end with the letter, and their first letter is up next.' },
+  jackpot: { name: 'Jackpot', blurb: 'Everyone gets an extra skip and random letter.' },
+  rush: { name: 'Rush hour', blurb: 'The clock is cut in half, or set to 10 seconds if there was none.' },
+  fog: { name: 'Lights out', blurb: 'The last answer and its letter vanish after a few seconds. Remember them.' },
+  ban: { name: 'Forbidden letter', blurb: 'One letter may not appear anywhere in an answer.' },
+  detour: { name: 'Detour', blurb: 'The category switches to countries or capital cities.' },
+  double: { name: 'Double trouble', blurb: 'Every turn takes two answers in a row.' },
+  short: { name: 'Keep it short', blurb: 'Only short answers count.' },
+  roulette: { name: 'Who’s next?', blurb: 'A random player goes next after every turn. Needs three players.' },
+  second: { name: 'Almost last', blurb: 'The second-to-last letter is up next instead of the last.' },
+  dip: { name: 'Lucky dip', blurb: 'The next letter is a random one from the answer.' },
+}
+
+/** What a drawn mode means for the players, e.g. "No answer may contain the letter E." */
+export function ruleText(rule: Rule): string {
+  switch (rule.id) {
+    case 'long': return `Answers need at least ${rule.length} letters.`
+    case 'short': return `Answers can have ${rule.length} letters at most.`
+    case 'rush': return `Only ${rule.seconds} seconds per answer.`
+    case 'ban': return `No answer may contain the letter ${rule.letter}.`
+    case 'detour': return `The category is now ${CATEGORY_INFO[rule.category!].label.toLowerCase()}.`
+    default: return CHAOS_INFO[rule.id].blurb.replace(/ Needs three players\.$/, '')
+  }
+}
+
+export interface Settings {
+  /** Seconds per answer; 0 means no limit. */
+  time: number
+  /** How often a player can run out of time or give up before being out. */
+  lives: number
+  /** Skips per player, and as many random letters. */
+  helps: number
+  /** Whether the others can approve answers the database does not know. */
+  prove: boolean
+  /** Rounds between spins of the chaos wheel; 0 means no wheel. */
+  chaos: number
+  /** The modes that can come up. */
+  wheel: ChaosId[]
+}
+
+export const CHOICES = {
+  time: [0, 10, 15, 20, 30, 45, 60],
+  lives: [1, 2, 3, 5],
+  helps: [0, 1, 2, 3],
+  chaos: [0, 1, 2, 3],
+} as const
+
+/** The rules the game had before there were settings. */
+export const CLASSIC: Settings = { time: 0, lives: 1, helps: 1, prove: true, chaos: 0, wheel: [...CHAOS] }
+
+/** Settings from storage or another player's browser, with anything odd replaced. */
+export function cleanSettings(raw: unknown): Settings {
+  const given = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof Settings, unknown>>
+  const pick = (key: keyof typeof CHOICES) => ((CHOICES[key] as readonly unknown[]).includes(given[key]) ? (given[key] as number) : CLASSIC[key])
+  const listed = Array.isArray(given.wheel) ? CHAOS.filter((id) => (given.wheel as unknown[]).includes(id)) : []
+  return {
+    time: pick('time'), lives: pick('lives'), helps: pick('helps'), chaos: pick('chaos'),
+    prove: typeof given.prove === 'boolean' ? given.prove : CLASSIC.prove,
+    wheel: listed.length ? listed : [...CHAOS],
+  }
+}
+
+/** The settings that differ from the classic rules, in a few words each. */
+export function settingsSummary(s: Settings): string[] {
+  return [
+    s.time ? `${s.time} seconds per answer` : 'No time limit',
+    s.lives > 1 && `${s.lives} lives`,
+    s.helps !== CLASSIC.helps && (s.helps ? `${s.helps} skips and random letters` : 'No skips or random letters'),
+    !s.prove && 'Only answers we know',
+    s.chaos > 0 && `Chaos wheel every ${s.chaos === 1 ? 'round' : `${s.chaos} rounds`}`,
+  ].filter((text) => text !== false)
+}
+
+/** Lengths that are a challenge in each category without being hopeless. */
+export const LENGTHS: Record<Category, { long: number; short: number }> = {
+  footballers: { long: 13, short: 7 },
+  actors: { long: 14, short: 10 },
+  movies: { long: 14, short: 7 },
+  countries: { long: 8, short: 6 },
+  capitals: { long: 8, short: 6 },
+  songs: { long: 14, short: 7 },
+  artists: { long: 11, short: 6 },
+}
