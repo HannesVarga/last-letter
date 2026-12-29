@@ -237,7 +237,7 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
   },
 
   async brands() {
-    const curated: { titles: string[]; names: Record<string, string>; add: Record<string, string[]>; not: string[] } = JSON.parse(await readFile('data/curated/brands.json', 'utf8'))
+    const curated: { titles: string[]; names: Record<string, string>; add: Record<string, string[]>; not: string[]; keep: string[] } = JSON.parse(await readFile('data/curated/brands.json', 'utf8'))
     // Universities, clubs and grand hotels are often filed as businesses too. "Building" would be too much: every chain of shops is one.
     const not = classes({ school: 'Q2385804', sportsClub: 'Q847017', sportsOrganization: 'Q4438121', sportsLeague: 'Q623109', hotel: 'Q27686', skyscraper: 'Q11303', stadium: 'Q483110', mall: 'Q11315', airport: 'Q1248784', powerStation: 'Q159719', agency: 'Q327333', researchInstitute: 'Q31855', hospital: 'Q16917', museum: 'Q33506', library: 'Q7075', theatre: 'Q24354', theatreCompany: 'Q742421', internationalOrganization: 'Q484652', learnedSociety: 'Q955824', wikimedia: 'Q14827288', wikipedia: 'Q10876391' })
     // YouTube and WhatsApp are filed as websites and services. Curated titles are those filed as nothing useful at all.
@@ -252,7 +252,7 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     ])
     const skip = new Set([...others, ...wrong].map(([id]) => id))
     const unwanted = new Set(curated.not)
-    const pinned = new Set(curated.titles)
+    const pinned = new Set([...curated.titles, ...curated.keep])
     const countries = group(from)
     const codeOf = new Map([...ids].map(([code, id]) => [id, code]))
     const entries: PackEntry[] = []

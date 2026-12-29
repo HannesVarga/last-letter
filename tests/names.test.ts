@@ -12,3 +12,9 @@ test('animals are names, without notes from an encyclopedia', () => {
 test('cities are cities, not camps or provinces', () => {
   assert.deepEqual(names('cities').filter((n) => / (camp|Province|County|Municipality)$/.test(n)), [])
 })
+
+test('brands are companies, not cartels or villages', () => {
+  const brands = names('brands')
+  assert.deepEqual(brands.filter((n) => /\bCartel\b|\bOblast\b|khutor/i.test(n)), [])
+  for (const n of ['Enron', 'Apple', 'Toyota', 'IKEA']) assert.ok(brands.includes(n), n)
+})

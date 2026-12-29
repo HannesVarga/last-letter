@@ -47,5 +47,10 @@
     "Mail-Art",
     "SpaceX Super Intelligence",
     "Presidential Administration of Russia"
+  ],
+  "keep": [
+    "Enron",
+    "Whistler Blackcomb",
+    "Westvleteren Abbey"
   ]
 }
