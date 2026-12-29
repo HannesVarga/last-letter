@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { WATCHING, type Seat } from '../../shared/engine.ts'
 import { readChallenge } from '../../shared/challenge.ts'
 import { cleanCode } from '../../shared/protocol.ts'
+import { isOutdated } from './lib/fresh.ts'
 import { record } from './lib/history.ts'
 import { award } from './lib/trophies.ts'
 import { saveBest } from './lib/scores.ts'
@@ -136,6 +137,19 @@ export function App() {
     addEventListener('beforeunload', warn)
     return () => removeEventListener('beforeunload', warn)
   }, [localActive])
+
+  // A phone can keep the game open for weeks. Coming back to the main menu is a good moment for a newer version.
+  const idle = screen === 'home' && !session && !room && !popup && !online.resuming && !online.message
+  const idleNow = useRef(idle)
+  idleNow.current = idle
+  useEffect(() => {
+    if (!idle) return
+    const check = async () => {
+      if (document.visibilityState === 'visible' && (await isOutdated()) && idleNow.current) location.reload()
+    }
+    document.addEventListener('visibilitychange', check)
+    return () => document.removeEventListener('visibilitychange', check)
+  }, [idle])
 
   // Every new screen starts at the top.
   const place = room ? (session ? `${session.view.id}${active}` : 'lobby') : session ? `${session.view.id}${active}` : screen
