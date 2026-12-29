@@ -40,7 +40,7 @@ export function HistoryPopup({ onClose }: { onClose: () => void }) {
                         </>
                       )}
                     </div>
-                    <small className="meta">{CATEGORY_INFO[g.category]?.label ?? 'Old category'}{g.chaos && ' · Chaos'} · {kind}<br /><time dateTime={new Date(g.at).toISOString()}>{when.format(g.at)}</time></small>
+                    <small className="meta">{CATEGORY_INFO[g.category]?.label ?? 'Old category'}{g.medley ? ' · Medley' : g.chaos && ' · Chaos'} · {kind}<br /><time dateTime={new Date(g.at).toISOString()}>{when.format(g.at)}</time></small>
                   </li>
                 )
               })}
@@ -64,10 +64,14 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         <p>In <b>Team up</b>, everyone shares one clock that starts at 60 seconds. Every answer adds a few more, and a <b>deep cut</b> adds three on top. The longer the chain, the less an answer adds. Nobody can lose: you play for the longest chain. A new letter costs 10 seconds. <b>Against the clock</b> is the same game on your own, under Solo.</p>
         <h3>Daily challenge</h3>
         <p>One category and one first letter for everyone, every day, against the clock. You get one try, and three computers have left a score to beat.</p>
+        <h3>Challenge a friend</h3>
+        <p>After a game against the clock you can send a friend a link. They get the same category and the same first letter, and your score to beat.</p>
+        <h3>Trophies</h3>
+        <p>Long chains, fast answers and beaten computers earn trophies. You find them on the main menu, and they stay on this device.</p>
         <h3>The clock</h3>
         <p>Three wrong guesses in one turn start a 10-second timer, and more guesses won’t reset it. When any clock runs out, whatever you’ve typed is sent, so half a second is enough. Online, a turn without a time limit still ends after two minutes.</p>
         <h3>Game settings</h3>
-        <p>Pick <b>Classic</b>, <b>Party</b>, <b>Blitz</b> or <b>Full chaos</b>, or change the details yourself. You can set a time limit that may get shorter as the chain grows, give everyone more lives, change how many skips and random letters there are, and turn off votes on unknown answers. With more lives, running out of time or giving up costs one, and the next player gets the same letter.</p>
+        <p>Pick <b>Classic</b>, <b>Party</b>, <b>Blitz</b>, <b>Full chaos</b> or <b>Medley</b>, or change the details yourself. In a Medley, every round is another category and the letter carries over. You can set a time limit that may get shorter as the chain grows, give everyone more lives, change how many skips and random letters there are, and turn off votes on unknown answers. With more lives, running out of time or giving up costs one, and the next player gets the same letter.</p>
         <h3>Chaos wheel</h3>
         <p>Turn it on in the settings and a wheel picks a special rule at the start, then a new one every one, two or three rounds. You choose which of these can come up:</p>
         <ul className="chaos-list">{CHAOS.map((id) => { const Icon = CHAOS_ICONS[id]; return <li key={id}><Icon size={20} /><span><b>{CHAOS_INFO[id].name.replace(/([^?])$/, '$1.')}</b> {CHAOS_INFO[id].blurb}</span></li> })}</ul>

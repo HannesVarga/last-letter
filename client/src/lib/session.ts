@@ -1,5 +1,7 @@
 import type { Action, GameView, Level, Reply, Seat, WATCHING } from '../../../shared/engine.ts'
 
+import type { Challenge } from '../../../shared/challenge.ts'
+
 export interface Reaction {
   id: number
   name: string
@@ -29,6 +31,8 @@ export interface Session {
   typing: boolean
   /** Set in the daily challenge: which day, and how far the computers got. */
   daily?: DailyInfo
+  /** Set against the clock: the dice, so a friend can get the same game, and the score to beat if there is one. */
+  run?: { seed: number; rival: Challenge | null }
   /** Online only. */
   reactions?: { list: Reaction[]; send: (reaction: number) => void }
 }

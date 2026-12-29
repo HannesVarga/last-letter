@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { WATCHING, type Seat } from '../../shared/engine.ts'
+import { readChallenge } from '../../shared/challenge.ts'
 import { cleanCode } from '../../shared/protocol.ts'
 import { record } from './lib/history.ts'
 import { award } from './lib/trophies.ts'
@@ -9,6 +10,7 @@ import { buzz, isMuted, setMuted, sound } from './lib/sound.ts'
 import { loadTheme, save, saveTheme } from './lib/store.ts'
 import { useLocalGame } from './lib/useLocalGame.ts'
 import { useOnline } from './lib/useOnline.ts'
+import { ChallengeIntro } from './screens/Challenge.tsx'
 import { Daily } from './screens/Daily.tsx'
 import { GameOver } from './screens/GameOver.tsx'
 import { GameScreen } from './screens/GameScreen.tsx'
@@ -95,7 +97,8 @@ function leaving({ view, you, daily }: Session): string {
 
 export function App() {
   const [invite, setInvite] = useState(() => cleanCode(new URLSearchParams(location.search).get('room')))
-  const [screen, setScreen] = useState<'home' | 'local' | 'solo' | 'online' | 'daily'>(() => (invite ? 'online' : 'home'))
+  const [challenge] = useState(() => readChallenge(new URLSearchParams(location.search).get('challenge')))
+  const [screen, setScreen] = useState<'home' | 'local' | 'solo' | 'online' | 'daily' | 'challenge'>(() => (invite ? 'online' : challenge ? 'challenge' : 'home'))
   const [popup, setPopup] = useState<'help' | 'history' | 'trophies' | 'leave' | null>(null)
   const [theme, setTheme] = useState(loadTheme)
   const [quiet, setQuiet] = useState(isMuted)
@@ -163,6 +166,7 @@ export function App() {
       ? <GameScreen key={session.view.id} session={session} lost={!!room && online.lost} away={room?.away ?? []} />
       : <GameOver session={session} onAgain={again} rematch={rematch} onHistory={() => setPopup('history')} onHome={goHome} onNewGame={() => { if (room) void online.lobby(); else local.stop() }} />
   } else if (room) content = <Lobby room={room} online={online} onLeave={goHome} />
+  else if (screen === 'challenge' && challenge) content = <ChallengeIntro challenge={challenge} onStart={local.start} onHome={goHome} />
   else if (screen === 'daily') content = <Daily onStart={local.start} onHome={goHome} onPractice={() => { save('level', 'clock'); local.stop(); setScreen('solo') }} />
   else if (screen === 'local' || screen === 'solo') content = <LocalSetup key={screen} solo={screen === 'solo'} onBack={goHome} onStart={local.start} />
   else if (screen === 'online' || online.message) content = <OnlineEntry online={online} invite={invite} onBack={() => { online.leave(); goHome() }} />

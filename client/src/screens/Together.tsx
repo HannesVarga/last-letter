@@ -11,6 +11,7 @@ import { Confetti } from '../ui/Confetti.tsx'
 import { Clock, Sparkle } from '../ui/Icons.tsx'
 import type { OverProps } from './GameOver.tsx'
 import { Chain, Highlights, Missed } from './Recap.tsx'
+import { ChallengeButton, Versus } from './Challenge.tsx'
 import { NewTrophies } from './Trophies.tsx'
 
 /** How the shared clock works, where the other game settings would be. */
@@ -79,6 +80,7 @@ export function TogetherOver({ session, onAgain, rematch, onNewGame, onHistory, 
         <h1>{n === 0 ? 'No chain yet' : `${n} in a row!`}</h1>
         <p>{reason === 'gave-up' ? 'You stopped' : 'Time ran out'}{view.letter && ` on the letter ${view.letter}`}{!alone && reason !== 'gave-up' && ` with ${loser === you ? 'you' : view.players[loser].name} up next`}.</p>
         <p className="hint">{label}{!alone && ` · ${listNames(view.players.map((p) => p.name))}`}</p>
+        {session.run && <Versus run={session.run} score={n} />}
         {record
           ? <p className="wants">{alone ? 'Your' : 'A'} new record in {label.toLowerCase()}!</p>
           : best.n > 0 && <p className="hint">{alone ? 'Your record' : `The record for ${['', '', 'two', 'three', 'four'][view.players.length]}`} is {best.n}.</p>}
@@ -89,6 +91,7 @@ export function TogetherOver({ session, onAgain, rematch, onNewGame, onHistory, 
         <div className="row center">
           {onAgain && <button type="button" className="button primary big" disabled={busy} onClick={() => void again()}>{alone ? 'Try again' : 'Play again'}</button>}
           {rematch?.ask && <button type="button" className="button primary big" disabled={rematch.asked} onClick={() => void rematch.ask!()}>{rematch.asked ? 'Asked for another go' : 'Ask for another go'}</button>}
+          {session.run && <ChallengeButton run={session.run} view={view} />}
           <button type="button" className={`button ${onAgain || rematch?.ask ? 'purple' : 'primary big'}`} onClick={onNewGame}>{view.mode === 'online' ? 'Back to the room' : 'Change setup'}</button>
           <button type="button" className="button quiet" onClick={onHistory}><Clock size={18} /> Game history</button>
           <button type="button" className="button quiet" onClick={onHome}>Main menu</button>

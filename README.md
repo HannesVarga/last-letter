@@ -74,6 +74,10 @@ Settings are optional and listed in [.env.example](.env.example). The useful one
 - A new letter costs 10 seconds. Only answers the database knows count.
 - The daily challenge is worked out from the date, so everyone gets the same one without a server keeping it. It changes at midnight local time. The scores to beat come from the three computer players, playing the same challenge. There is one try a day, and results and streaks stay on the device.
 
+### Challenge links
+
+After a game against the clock you can send a friend a link. It holds the category, the dice, your score and your name, so nothing is stored on the server. Anyone can edit a link, so the score is a matter of honour.
+
 ### Settings
 
 These are the classic rules. Before a game, whoever sets it up (online, the host) can pick a preset, Classic, Party, Blitz, Full chaos, Medley or Team up, or change the details:

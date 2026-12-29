@@ -1,5 +1,6 @@
 import type { GameView, LoseReason, Mode } from '../../../shared/engine.ts'
 import type { Category } from '../../../shared/pack.ts'
+import { isMedley } from '../../../shared/settings.ts'
 import { load, save } from './store.ts'
 
 export interface PastGame {
@@ -16,6 +17,8 @@ export interface PastGame {
   reason: LoseReason
   /** Played with the chaos wheel. */
   chaos?: boolean
+  /** With a new category every round. */
+  medley?: boolean
   /** Everyone who shared the clock, when nobody could lose. */
   team?: string[]
   /** The day of a daily challenge. */
@@ -40,7 +43,7 @@ export function record(view: GameView, daily?: number) {
   const team = winner === null ? view.players.map((p) => p.name) : undefined
   const beaten = view.players.filter((p) => p.out).sort((a, b) => a.out!.place - b.out!.place).map((p) => p.name)
   save('history', [
-    { id: view.id, winner: winner === null ? '' : view.players[winner].name, loser: view.players[loser].name, beaten, category: view.category, mode: view.mode, at: Date.now(), answers: view.chain.length, reason, ...(view.settings.chaos ? { chaos: true } : {}), ...(team ? { team } : {}), ...(daily === undefined ? {} : { daily }) },
+    { id: view.id, winner: winner === null ? '' : view.players[winner].name, loser: view.players[loser].name, beaten, category: view.category, mode: view.mode, at: Date.now(), answers: view.chain.length, reason, ...(view.settings.chaos ? { chaos: true } : {}), ...(isMedley(view.settings) ? { medley: true } : {}), ...(team ? { team } : {}), ...(daily === undefined ? {} : { daily }) },
     ...games,
   ].slice(0, 200))
 }
