@@ -48,7 +48,7 @@ function Stats({ day }: { day: number }) {
   const { played, streak, best, average } = dailyStats(day)
   if (!played) return null
   return (
-    <dl className="highlights">
+    <dl className="highlights stats">
       <div><dt>Streak</dt><dd className="flame"><Flame size={20} /> {streak} {streak === 1 ? 'day' : 'days'}</dd></div>
       <div><dt>Best</dt><dd>{best}</dd></div>
       <div><dt>Average</dt><dd>{average.toFixed(played > 1 ? 1 : 0)}</dd></div>
