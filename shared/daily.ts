@@ -27,13 +27,18 @@ export function seeded(seed: number): () => number {
   }
 }
 
+/** The challenge started with these six. The others join on 1 January 2027, at midnight rather than halfway through someone's day. */
+const FIRST_SIX: readonly Category[] = ['footballers', 'actors', 'movies', 'countries', 'capitals', 'artists']
+const ALL_FROM = FIRST_DAY + 3
+
 /** Every category once per round, in a new order each time and never twice in a row. */
 export function categoryOf(day: number): Category {
-  const size = CATEGORIES.length
+  const categories = day < ALL_FROM ? FIRST_SIX : CATEGORIES
+  const size = categories.length
   const round = Math.floor(day / size)
   const order = (n: number) => {
     const random = seeded(n)
-    return CATEGORIES.map((c) => ({ c, at: random() })).sort((a, b) => a.at - b.at).map(({ c }) => c)
+    return categories.map((c) => ({ c, at: random() })).sort((a, b) => a.at - b.at).map(({ c }) => c)
   }
   const list = order(round)
   if (list[0] === order(round - 1)[size - 1]) list.splice(0, 2, list[1], list[0])

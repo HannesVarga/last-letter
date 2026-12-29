@@ -77,7 +77,15 @@ const bestFirst = (fame: Map<string, number>) => [...fame].sort((a, b) => b[1] -
 
 /** Keeps short names such as Rom (Rome in Swedish) but not codes and abbreviations such as ITA, qat or Lon. */
 const notCode = (name: string) => keyOf(name).length > 3 || /^\p{Lu}\p{Ll}{2}$/u.test(name)
-const usable = (name: string | undefined): name is string => !!name && name.length <= 90 && isLatin(name)
+const usable = (name: string | undefined): name is string => !!name && !/^(Category|Template|Project):\S|^[Ll]ists? of /.test(name) && name.length <= 90 && isLatin(name)
+
+/** Things that no class gathers, by the title of their article: { en: ['Discord'] }. */
+async function byTitle(name: string, titles: Record<string, string[]>) {
+  const pairs = Object.entries(titles).flatMap(([lang, list]) => list.map((t) => `(${JSON.stringify(t)}@${lang} <https://${lang}.wikipedia.org/>)`)).join(' ')
+  const where = `VALUES (?t ?w) { ${pairs} } ?a schema:name ?t ; schema:isPartOf ?w ; schema:about ?p . ?p wikibase:sitelinks ?s .`
+  const [d, rows] = await Promise.all([describe(name, where, CORE_LANGS), sparql(`${name}-titles`, `SELECT DISTINCT ?p ?t WHERE { ${where} }`)])
+  return { d, titleOf: group(rows) }
+}
 
 async function people(category: Category, where: string, curated: Record<string, string[]> = {}): Promise<PackEntry[]> {
   const d = await describe(category, where, ['sv', 'de', 'fr', 'es', 'it', 'pt', 'tr'], 15)
@@ -209,6 +217,7 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
   async games() {
     // Made to shock or to spread hate. Nobody should have to see these on the table.
     const hateful = new Set(["Custer's Revenge", 'RapeLay', 'Battle Raper', 'Ethnic Cleansing', 'KZ Manager', 'Muslim Massacre', 'Super Columbine Massacre RPG!'])
+    const add: Record<string, string[]> = { 'Ori and the Blind Forest': ['Ori'], 'Ark: Survival Evolved': ['Ark'], 'My Talking Tom': ['Talking Tom'] }
     const where = '?p wdt:P31/wdt:P279* ?t . VALUES ?t { wd:Q7889 wd:Q7058673 } ?p wikibase:sitelinks ?s FILTER(?s >= 4)'
     const [d, released] = await Promise.all([
       describe('games', where, CORE_LANGS, 10),
@@ -224,7 +233,7 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
       if (titles.has(keyOf(name))) continue
       titles.add(keyOf(name))
       const y = years.get(id)
-      entries.push(entry(id, tidy(name), fame, aliasList(name, [...(d.alt.get(id) ?? []), ...(d.other.get(id) ?? [])].filter(isLatin), 10), y ? { y } : {}))
+      entries.push(entry(id, tidy(name), fame, aliasList(name, [...(add[name] ?? []), ...(d.alt.get(id) ?? []), ...(d.other.get(id) ?? [])].filter(isLatin), 10), y ? { y } : {}))
     }
     for (const e of entries) {
       const sequel = sequelInfo(e[1])
@@ -237,13 +246,14 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
   },
 
   async brands() {
-    const curated: { titles: string[]; names: Record<string, string>; add: Record<string, string[]>; not: string[]; keep: string[] } = JSON.parse(await readFile('data/curated/brands.json', 'utf8'))
+    const curated: { titles: string[]; names: Record<string, string>; add: Record<string, string[]>; not: string[]; keep: string[]; more: Record<string, Record<string, string>> } = JSON.parse(await readFile('data/curated/brands.json', 'utf8'))
     // Universities, clubs and grand hotels are often filed as businesses too. "Building" would be too much: every chain of shops is one.
     const not = classes({ school: 'Q2385804', sportsClub: 'Q847017', sportsOrganization: 'Q4438121', sportsLeague: 'Q623109', hotel: 'Q27686', skyscraper: 'Q11303', stadium: 'Q483110', mall: 'Q11315', airport: 'Q1248784', powerStation: 'Q159719', agency: 'Q327333', researchInstitute: 'Q31855', hospital: 'Q16917', museum: 'Q33506', library: 'Q7075', theatre: 'Q24354', theatreCompany: 'Q742421', internationalOrganization: 'Q484652', learnedSociety: 'Q955824', wikimedia: 'Q14827288', wikipedia: 'Q10876391' })
     // YouTube and WhatsApp are filed as websites and services. Curated titles are those filed as nothing useful at all.
     const where = `{ VALUES ?t { wd:Q431289 wd:Q4830453 } ?p wdt:P31/wdt:P279* ?t ; wikibase:sitelinks ?s FILTER(?s >= 8) } UNION { VALUES ?t { ${classes({ website: 'Q35127', socialNetwork: 'Q3220391', onlineService: 'Q19967801' })} } ?p wdt:P31/wdt:P279* ?t ; wikibase:sitelinks ?s FILTER(?s >= 60) } UNION { VALUES ?t { ${curated.titles.map((n) => `${JSON.stringify(n)}@en`).join(' ')} } ?w schema:name ?t ; schema:isPartOf <https://en.wikipedia.org/> ; schema:about ?p . ?p wikibase:sitelinks ?s }`
-    const [d, others, wrong, from, { ids, names }] = await Promise.all([
+    const [d, more, others, wrong, from, { ids, names }] = await Promise.all([
       describe('brands', where, CORE_LANGS, 20),
+      byTitle('brands-more', Object.fromEntries(Object.entries(curated.more).map(([lang, list]) => [lang, Object.keys(list)]))),
       sparql('brands-not', `SELECT DISTINCT ?p WHERE { { VALUES ?n { ${not} } ?p wdt:P31/wdt:P279* ?n ; wikibase:sitelinks ?s FILTER(?s >= 8) MINUS { ?p wdt:P31 wd:Q431289 } } UNION { ?p wdt:P31/wdt:P279* wd:Q196600 ; wikibase:sitelinks ?s FILTER(?s >= 8) } }`),
       // Russian hamlets are filed under a kind of farm, and cartels are businesses of a sort.
       sparql('brands-wrong', `SELECT DISTINCT ?p WHERE { VALUES ?n { ${classes({ settlement: 'Q486972', criminals: 'Q1788992' })} } ?p wdt:P31/wdt:P279* ?n ; wikibase:sitelinks ?s FILTER(?s >= 8) VALUES ?t { wd:Q431289 wd:Q4830453 } ?p wdt:P31/wdt:P279* ?t }`),
@@ -257,7 +267,18 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     const codeOf = new Map([...ids].map(([code, id]) => [id, code]))
     const entries: PackEntry[] = []
     const seen = new Set<string>()
+    const done = new Set<string>()
+    for (const [id, titles] of more.titleOf) {
+      const name = curated.more.en[titles[0]] ?? curated.more.sv[titles[0]]
+      if (seen.has(keyOf(name))) continue
+      seen.add(keyOf(name))
+      done.add(id)
+      const m = more.d
+      const aliases = [m.label.get(id) ?? '', ...(m.other.get(id) ?? []), ...(m.alt.get(id) ?? [])].filter((n) => n && isLatin(n) && /\p{Lu}/u.test(n))
+      entries.push(entry(id, name, m.fame.get(id)!, aliasList(name, [...(curated.add[name] ?? []), ...aliases], 14)))
+    }
     for (const [id, fame] of bestFirst(d.fame)) {
+      if (done.has(id)) continue
       const label = d.label.get(id)
       if (!usable(label) || (skip.has(id) && !pinned.has(label)) || /\bWiki|^Project:|\bCartel\b|\bOblast\b/.test(label)) continue
       const all = [label, ...(d.other.get(id) ?? []), ...(d.alt.get(id) ?? [])].filter(isLatin)
@@ -336,8 +357,10 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     const where = `${cities} UNION ${big} UNION ${places} UNION ${swedish} UNION ${towns}`
     // Districts, provinces and whole metropolitan areas are not cities.
     const parts = classes({ neighborhood: 'Q123705', district: 'Q149621', tokyoWard: 'Q5327704', japaneseWard: 'Q137773', metropolitanArea: 'Q1907114', province: 'Q10864048', quarter: 'Q2983893', upazila: 'Q620471', country: 'Q6256', state: 'Q3624078', lake: 'Q23397' })
-    const [d, located, not] = await Promise.all([
+    const curated: { more: Record<string, string>; add: Record<string, string[]> } = JSON.parse(await readFile('data/curated/cities.json', 'utf8'))
+    const [d, more, located, not] = await Promise.all([
       describe('cities', where, TITLE_LANGS, 60),
+      byTitle('cities-more', { en: Object.keys(curated.more) }),
       sparql('cities-country', `SELECT DISTINCT ?p ?c WHERE { ${where} ?p wdt:P17 ?c }`),
       sparql('cities-not', `SELECT DISTINCT ?p WHERE { VALUES ?n { ${parts} } ?p wdt:P31/wdt:P279* ?n ; wikibase:sitelinks ?s FILTER(?s >= 12) MINUS { ?p wdt:P31/wdt:P279* wd:Q515 } }`),
     ])
@@ -352,7 +375,15 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
       if (skip.has(id) || !usable(name) || /( Province| County| County Borough| Castle| Region of .*| camp)$/.test(name) || !firstLetter(name) || !code || seen.has(keyOf(name))) continue
       seen.add(keyOf(name))
       const other = [...(d.other.get(id) ?? []).filter(notCode), ...(d.alt.get(id) ?? []).filter((n) => keyOf(n).length > 3)].filter((n) => isLatin(n) && !n.includes(','))
-      entries.push(entry(id, tidy(name), fame, aliasList(name, other, 14), { c: code, by: names.get(code)! }))
+      entries.push(entry(id, tidy(name), fame, aliasList(name, [...(curated.add[name] ?? []), ...other], 14), { c: code, by: names.get(code)! }))
+    }
+    // Small, but everyone has been there or heard of them.
+    for (const [id, [title]] of more.titleOf) {
+      const name = title.replace(/, .*/, '')
+      if (seen.has(keyOf(name))) continue
+      seen.add(keyOf(name))
+      const code = curated.more[title]
+      entries.push(entry(id, name, more.d.fame.get(id)!, [], { c: code, by: names.get(code)! }))
     }
     return entries
   },
@@ -493,6 +524,13 @@ async function countryItems() {
   return { ids, names, langs: group(langs), curated }
 }
 
+/** "Water (1985 film)" ends on R, not on M. */
+function withoutKind(e: PackEntry): PackEntry {
+  const name = e[1].replace(/ \([^()]*\b(film|series|singer|footballer|born)\b[^()]*\)$/i, '')
+  if (name !== e[1]) e[1] = name
+  return e
+}
+
 await mkdir('data/packs', { recursive: true })
 // The next `npm run build` prepares these again from the new packs.
 await rm('data/ready', { recursive: true, force: true })
@@ -500,7 +538,7 @@ const failures: string[] = []
 await Promise.all(
   (wanted.length ? wanted : CATEGORIES).map(async (category) => {
     try {
-      const entries = (await builders[category]()).sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : 1))
+      const entries = (await builders[category]()).map(withoutKind).sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : 1))
       const lines = entries.map((e) => JSON.stringify(e)).join(',\n')
       const json = `{"category":"${category}","built":"${built}","entries":[\n${lines}\n]}\n`
       await writeFile(`data/packs/${category}.json`, json)

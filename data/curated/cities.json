@@ -1,0 +1,48 @@
+{
+  "more": {
+    "Visby": "SE",
+    "Sundbyberg": "SE",
+    "Sigtuna": "SE",
+    "Vadstena": "SE",
+    "Marstrand": "SE",
+    "Smögen": "SE",
+    "Sälen": "SE",
+    "Ayia Napa": "CY",
+    "Magaluf": "ES",
+    "Benidorm": "ES",
+    "Marbella": "ES",
+    "Banff, Alberta": "CA",
+    "Whistler, British Columbia": "CA",
+    "Aspen, Colorado": "US",
+    "Zermatt": "CH",
+    "St. Moritz": "CH",
+    "Chamonix": "FR",
+    "Saint-Tropez": "FR",
+    "Kitzbühel": "AT",
+    "Positano": "IT",
+    "Kavos": "GR",
+    "Malia, Crete": "GR"
+  },
+  "add": {
+    "New York City": [
+      "NYC",
+      "New York"
+    ],
+    "San Francisco": [
+      "SF"
+    ],
+    "Los Angeles": [
+      "LA"
+    ],
+    "Washington, D.C.": [
+      "DC",
+      "Washington"
+    ],
+    "Kuala Lumpur": [
+      "KL"
+    ],
+    "Rio de Janeiro": [
+      "Rio"
+    ]
+  }
+}

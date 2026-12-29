@@ -114,9 +114,16 @@ describe('daily challenge', () => {
   })
 
   test('every category comes by equally often, never twice in a row', () => {
-    const days = Array.from({ length: CATEGORIES.length * 60 }, (_, i) => categoryOf(FIRST_DAY - (FIRST_DAY % CATEGORIES.length) + i))
+    // From the first full round with all of them.
+    const start = Math.ceil((FIRST_DAY + 3) / CATEGORIES.length) * CATEGORIES.length
+    const days = Array.from({ length: CATEGORIES.length * 60 }, (_, i) => categoryOf(start + i))
     for (const c of CATEGORIES) assert.equal(days.filter((d) => d === c).length, 60, c)
     days.forEach((c, i) => assert.notEqual(c, days[i + 1], `day ${i}`))
+  })
+
+  test('the first days keep the six categories they started with', () => {
+    assert.deepEqual([0, 1, 2].map((i) => categoryOf(FIRST_DAY + i)), ['actors', 'capitals', 'footballers'])
+    for (let i = 0; i < 40; i++) assert.notEqual(categoryOf(FIRST_DAY + i), categoryOf(FIRST_DAY + i + 1), `day ${i}`)
   })
 
   test('is the same for everyone, down to the new letters', () => {
