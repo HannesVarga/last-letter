@@ -12,7 +12,7 @@ const TURNS = 6
 const point = (angle: number, radius: number) => `${(radius * Math.sin(angle)).toFixed(2)} ${(-radius * Math.cos(angle)).toFixed(2)}`
 
 /** Colours take turns, and the last slice never matches the first one beside it. */
-const hueOf = (i: number, count: number) => (i === count - 1 && i % 4 === 0 ? 2 : i % 4)
+const hueOf = (i: number, count: number) => (i === count - 1 && i % 4 === 0 ? 1 : i % 4)
 
 type Slice = ChaosId | Category
 const iconOf = (slice: Slice) => ({ ...CHAOS_ICONS, ...CATEGORY_ICONS })[slice]
@@ -22,8 +22,8 @@ function Slices({ slices }: { slices: Slice[] }) {
   return slices.map((id, i) => {
     const Icon = iconOf(id)
     return (
-      <g key={i}>
-        <path d={`M0 0 L${point(i * size, 96)} A96 96 0 0 1 ${point((i + 1) * size, 96)} Z`} className={`slice slice-${hueOf(i, slices.length)}`} />
+      <g key={i} className={`c${hueOf(i, slices.length)}`}>
+        <path d={`M0 0 L${point(i * size, 96)} A96 96 0 0 1 ${point((i + 1) * size, 96)} Z`} className="slice" />
         <g transform={`rotate(${(((i + 0.5) * size) * 180) / Math.PI})`}><Icon x={-11} y={-82} size={22} /></g>
       </g>
     )
@@ -88,20 +88,19 @@ export function SpinPopup({ session }: { session: Session }) {
       <div className="spin">
         {view.notice && view.notice.tone !== 'good' && <p className={`spin-news feedback ${view.notice.tone}`}>{view.notice.text}</p>}
         <svg viewBox="-104 -108 208 212" className="wheel" aria-hidden="true">
-          <circle r="100" className="wheel-rim" />
           <g ref={disc}><Slices slices={slices} /></g>
-          <circle r="21" className="wheel-hub" />
+          <circle r="22" className="wheel-hub" />
           {stopped && <g className="wheel-pick"><Icon x={-13} y={-13} size={26} /></g>}
-          <path d="M-11 -106 L11 -106 L0 -84 Z" className="wheel-pointer" />
+          <path d="M-13 -108 L13 -108 L0 -80 Z" className="wheel-pointer" />
         </svg>
         <div className="spin-result" aria-live="polite">
           {stopped
             ? <><h3>{medley ? CATEGORY_INFO[rule.category!].label : ruleTitle(rule)}</h3><p>{medley ? `Name ${CATEGORY_INFO[rule.category!].one} this round.` : ruleText(rule)}</p>{!rule.category && <p className={`spin-category ${back ? 'switched' : ''}`}><Base size={18} /> {back ? 'Back to' : 'Still'} {CATEGORY_INFO[view.current].label.toLowerCase()}</p>}</>
-            : <p className="hint">Round and round it goes…</p>}
+            : <p>Round and round it goes…</p>}
         </div>
         {mine
-          ? <button ref={go} type="button" className="button primary big" disabled={!ready} onClick={() => void act({ type: 'ready' })}>{you === null ? `${player}, go!` : 'Let’s go!'}</button>
-          : <p className="hint">{player} goes first, in a few seconds.</p>}
+          ? <button ref={go} type="button" className="block big-block" disabled={!ready} onClick={() => void act({ type: 'ready' })}>{you === null ? `${player}, go!` : 'Let’s go!'}</button>
+          : <p>{player} goes first, in a few seconds.</p>}
       </div>
     </Dialog>
   )

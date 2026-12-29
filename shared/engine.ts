@@ -491,6 +491,17 @@ export class Game {
   }
 
   private readonly fits = (match: Match): boolean => this.fault(chainWord(match)) === null
+  private known(text: string): boolean {
+    return this.book.lookup(text).some(this.fits)
+  }
+
+  /** The letter is already on the screen, so many type on from it: "arwhal" after an N. */
+  private typedOn(text: string): string | null {
+    const { letter, rule } = this
+    // In the dark there is no letter to see.
+    if (!letter || rule?.id === 'fog') return null
+    return rule?.id === 'rewind' ? text + letter.toLowerCase() : letter + text
+  }
 
   /** Plays what was typed. `typo` is what the player really wrote, once we worked out what they meant. */
   private submit(raw: string, typo?: string): Reply {
@@ -501,6 +512,9 @@ export class Game {
 
     const typed = isLatin(text) ? lettersOf(text) : ''
     if (typed && this.letter && this.link(typed) !== this.letter) {
+      const whole = this.typedOn(text)
+      // A real answer with another letter is a mix-up. Anything else is the rest of a word.
+      if (whole && (this.known(whole) || (!this.book.lookup(text).length && !this.otherCategory(text)))) return this.submit(whole)
       this.say('info', this.fault(typed)!)
       return OK
     }
@@ -562,6 +576,9 @@ export class Game {
       else this.say('info', this.settings.prove ? `Still no match for “${text}”. You can prove it to ${this.judges.who}` : `Still no match for “${text}”`)
       return OK
     }
+    // "aliyah" after an A may well be Aaliyah.
+    const whole = typed && this.typedOn(text)
+    if (whole && this.known(whole)) return this.submit(whole)
     const near = this.book.nearest(text, this.fits)
     if (near && typo === undefined && (this.book.category !== 'artists' || (near.answer.meta.ml ?? 0) >= MIN_LISTENERS)) return this.submit(near.text, text)
     this.attempt = { text }
@@ -883,7 +900,7 @@ export class Game {
       this.beginTurn()
     } else this.passTurn()
     const faster = this.settings.speedup && !this.rule?.seconds && this.phase === 'play' && this.seconds > 0 && this.seconds < before
-    const more = again ? '. Now one more' : entry.gain ? `!${entry.rare ? ' A deep cut:' : ''} +${entry.gain} seconds` : entry.rare ? '! That’s a deep cut' : faster ? `! The clock is down to ${this.seconds} seconds` : ''
+    const more = again ? '. Now one more' : entry.gain ? `!${entry.rare ? ' A deep cut:' : ''} ${entry.gain} seconds more` : entry.rare ? '! That’s a deep cut' : faster ? `! The clock is down to ${this.seconds} seconds` : ''
     // With the lights out, repeating the answer would spoil the fun.
     if (this.rule?.id === 'fog') this.say('good', rerolled ? 'Correct, but nothing is left on that letter. Look at the new one' : 'Correct!')
     else this.say('good', rerolled ? `Nothing left on ${last}, so the next letter is ${rerolled}${this.source}` : extra.corrected ? `Corrected to ${text}${more}` : `${text}${more || '!'}`)

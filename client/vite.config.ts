@@ -3,11 +3,16 @@ import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
-/** Emits a service worker that knows the names of this build's files. */
-function offline(): Plugin {
+/** Adds what depends on the names of this build's files: a service worker, and an early start for the typeface. */
+function names(): Plugin {
   return {
-    name: 'last-letter-offline',
+    name: 'last-letter-build',
     apply: 'build',
+    // Almost everything on the first screen is set in this typeface, so it should not wait for the styles.
+    transformIndexHtml(_html, { bundle = {} }) {
+      const font = Object.keys(bundle).find((f) => /anybody-latin-standard-.*\.woff2$/.test(f))
+      return font ? [{ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${font}`, crossorigin: '' }, injectTo: 'head' }] : []
+    },
     generateBundle(_options, bundle) {
       const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !/-(cyrillic|hebrew|arabic|vietnamese)/.test(f)).map((f) => `/${f}`)
       const shell = ['/', '/theme.js', '/icon.svg', '/manifest.webmanifest', ...files.filter((f) => f !== '/index.html')]
@@ -23,7 +28,7 @@ function offline(): Plugin {
 const api = process.env.API_ORIGIN ?? 'http://localhost:3000'
 
 export default defineConfig({
-  plugins: [react(), offline()],
+  plugins: [react(), names()],
   server: {
     port: 5173,
     proxy: { '/api': api, '/socket.io': { target: api, ws: true } },

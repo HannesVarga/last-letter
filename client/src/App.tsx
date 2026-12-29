@@ -1,28 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { WATCHING, type Seat } from '../../shared/engine.ts'
 import { readChallenge } from '../../shared/challenge.ts'
+import { dayOf } from '../../shared/daily.ts'
 import { cleanCode } from '../../shared/protocol.ts'
 import { isOutdated } from './lib/fresh.ts'
 import { record } from './lib/history.ts'
 import { award } from './lib/trophies.ts'
-import { saveBest } from './lib/scores.ts'
+import { dailyResult, saveBest } from './lib/scores.ts'
 import type { Session } from './lib/session.ts'
 import { buzz, isMuted, setMuted, sound } from './lib/sound.ts'
 import { loadTheme, save, saveTheme } from './lib/store.ts'
+import { useAppHeight } from './lib/useAppHeight.ts'
 import { useLocalGame } from './lib/useLocalGame.ts'
 import { useOnline } from './lib/useOnline.ts'
 import { ChallengeIntro } from './screens/Challenge.tsx'
 import { Daily } from './screens/Daily.tsx'
 import { GameOver } from './screens/GameOver.tsx'
-import { GameScreen } from './screens/GameScreen.tsx'
-import { Home } from './screens/Home.tsx'
+import { GameScreen, Players } from './screens/GameScreen.tsx'
+import { Home, RunningChain } from './screens/Home.tsx'
 import { HistoryPopup, HowToPlay } from './screens/Info.tsx'
 import { LocalSetup } from './screens/LocalSetup.tsx'
 import { Lobby, OnlineEntry } from './screens/OnlineSetup.tsx'
 import { TrophiesPopup } from './screens/Trophies.tsx'
 import { Logo } from './ui/bits.tsx'
-import { Confirm } from './ui/Dialog.tsx'
-import { Exit, Help, Moon, SoundOff, SoundOn, Sun } from './ui/Icons.tsx'
+import { Confirm, Dialog } from './ui/Dialog.tsx'
 
 /** Sounds and history follow the game itself, wherever it runs. */
 function useGameEvents(session: Session | null) {
@@ -96,11 +97,13 @@ function leaving({ view, you, daily }: Session): string {
   return 'It ends without a winner and won’t be saved in your history.'
 }
 
+const dailyDone = () => !!dailyResult(dayOf())
+
 export function App() {
   const [invite, setInvite] = useState(() => cleanCode(new URLSearchParams(location.search).get('room')))
   const [challenge] = useState(() => readChallenge(new URLSearchParams(location.search).get('challenge')))
   const [screen, setScreen] = useState<'home' | 'local' | 'solo' | 'online' | 'daily' | 'challenge'>(() => (invite ? 'online' : challenge ? 'challenge' : 'home'))
-  const [popup, setPopup] = useState<'help' | 'history' | 'trophies' | 'leave' | null>(null)
+  const [popup, setPopup] = useState<'help' | 'history' | 'trophies' | 'leave' | 'menu' | null>(null)
   const [theme, setTheme] = useState(loadTheme)
   const [quiet, setQuiet] = useState(isMuted)
   const local = useLocalGame()
@@ -118,13 +121,14 @@ export function App() {
   const active = !!session && session.view.phase !== 'over'
   useGameEvents(session)
   useTurnSignal(session, !!room)
+  useAppHeight(active)
 
   // The room code only matters for the first visit through an invite link.
   useEffect(() => { if (location.search) history.replaceState(null, '', location.pathname) }, [])
 
   // One soft click for every button, wherever it is.
   useEffect(() => {
-    const click = (e: MouseEvent) => { if ((e.target as Element).closest?.('button:not(:disabled), .category, .choice label')) sound('click') }
+    const click = (e: MouseEvent) => { if ((e.target as Element).closest?.('button:not(:disabled)')) sound('click') }
     document.addEventListener('click', click)
     return () => document.removeEventListener('click', click)
   }, [])
@@ -157,12 +161,13 @@ export function App() {
   useEffect(() => { void scrollTo(0, 0) }, [place])
 
   const goHome = useCallback(() => {
-    if (room) online.leave()
+    // Also puts away a message about a room that is gone.
+    if (room || online.message) online.leave()
     local.stop()
     setInvite('')
     setPopup(null)
     setScreen('home')
-  }, [room, online.leave, local.stop])
+  }, [room, online.message, online.leave, local.stop])
   const askHome = () => (active ? setPopup('leave') : goHome())
 
   // Anyone can go on at one device; online, that is up to the host.
@@ -173,31 +178,48 @@ export function App() {
     : undefined
 
   let content
-  if (online.resuming && !room) content = <main className="setup"><h1>Getting you back in…</h1></main>
+  if (online.resuming && !room) content = <main className="page c0"><h1 className="say">Getting you back in…</h1></main>
   // Its result stays there all day, so it is not a game over like the others.
   else if (session && !(session.daily && !active)) {
     content = active
       ? <GameScreen key={session.view.id} session={session} lost={!!room && online.lost} away={room?.away ?? []} />
       : <GameOver session={session} onAgain={again} rematch={rematch} onHistory={() => setPopup('history')} onHome={goHome} onNewGame={() => { if (room) void online.lobby(); else local.stop() }} />
-  } else if (room) content = <Lobby room={room} online={online} onLeave={goHome} />
-  else if (screen === 'challenge' && challenge) content = <ChallengeIntro challenge={challenge} onStart={local.start} onHome={goHome} />
+  } else if (room) content = <Lobby room={room} online={online} />
+  else if (screen === 'challenge' && challenge) content = <ChallengeIntro challenge={challenge} onStart={local.start} />
   else if (screen === 'daily') content = <Daily onStart={local.start} onHome={goHome} onPractice={() => { save('level', 'clock'); local.stop(); setScreen('solo') }} />
-  else if (screen === 'local' || screen === 'solo') content = <LocalSetup key={screen} solo={screen === 'solo'} onBack={goHome} onStart={local.start} />
-  else if (screen === 'online' || online.message) content = <OnlineEntry online={online} invite={invite} onBack={() => { online.leave(); goHome() }} />
-  else content = <Home onOnline={() => setScreen('online')} onLocal={() => setScreen('local')} onSolo={() => setScreen('solo')} onDaily={() => setScreen('daily')} onHistory={() => setPopup('history')} onTrophies={() => setPopup('trophies')} />
+  else if (screen === 'local' || screen === 'solo') content = <LocalSetup key={screen} solo={screen === 'solo'} onStart={local.start} />
+  else if (screen === 'online' || online.message) content = <OnlineEntry online={online} invite={invite} />
+  else content = <Home onOnline={() => setScreen('online')} onLocal={() => setScreen('local')} onSolo={() => setScreen('solo')} onDaily={() => setScreen('daily')} onHistory={() => setPopup('history')} onTrophies={() => setPopup('trophies')} onHelp={() => setPopup('help')} />
+
+  const home = idle || (screen === 'home' && !session && !room && !online.message)
+  // The page around the game takes its colour, down to the bars of the browser.
+  const tone = active ? 'cn' : session || room ? 'cn' : online.resuming || online.message ? 'c0' : { home: 'cn', local: 'c2', solo: 'c1', online: 'c0', daily: dailyDone() ? 'cn' : 'c3', challenge: 'c1' }[screen]
+  const header = useRef<HTMLElement>(null)
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(header.current!).backgroundColor)
+  }, [tone, theme])
+
+  const leaveWord = active ? 'Leave game' : room && !session ? 'Leave room' : 'Main menu'
+  const toggles = (
+    <>
+      <button type="button" aria-pressed={!quiet} onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>{quiet ? 'Sound is off' : 'Sound is on'}</button>
+      <button type="button" onClick={() => { const next = theme === 'day' ? 'night' : 'day'; saveTheme(next); setTheme(next) }}>{theme === 'day' ? 'Lights off' : 'Lights on'}</button>
+      {!home && <button type="button" onClick={() => setPopup('help')}>How to play</button>}
+      {!home && <button type="button" onClick={askHome}>{leaveWord}</button>}
+    </>
+  )
 
   return (
     <>
-      <header className="top">
+      <header ref={header} className={`top ${tone} ${active ? 'top-game' : ''}`}>
         <Logo onClick={askHome} />
-        <nav aria-label="Game controls">
-          <button type="button" className="icon-button" aria-pressed={!quiet} aria-label={quiet ? 'Turn sound on' : 'Turn sound off'} title={quiet ? 'Sound is off' : 'Sound is on'} onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>{quiet ? <SoundOff /> : <SoundOn />}</button>
-          <button type="button" className="icon-button" aria-label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'} onClick={() => { const next = theme === 'dark' ? 'light' : 'dark'; saveTheme(next); setTheme(next) }}>{theme === 'dark' ? <Sun /> : <Moon />}</button>
-          <button type="button" className="icon-button" aria-label="How to play" title="How to play" onClick={() => setPopup('help')}><Help /></button>
-          {active && <button type="button" className="icon-button leave" aria-label="Leave game" title="Leave game" onClick={askHome}><Exit /><span>Leave game</span></button>}
-        </nav>
+        {home && <RunningChain />}
+        {active && <Players session={session} away={room?.away ?? []} />}
+        <nav className="top-words" aria-label="Game controls">{toggles}</nav>
+        <button type="button" className="top-menu" aria-haspopup="dialog" onClick={() => setPopup('menu')}>Menu</button>
       </header>
       {content}
+      {popup === 'menu' && <Dialog title="Menu" onClose={() => setPopup(null)}><nav className="menu">{toggles}</nav></Dialog>}
       {popup === 'help' && <HowToPlay onClose={() => setPopup(null)} />}
       {popup === 'history' && <HistoryPopup onClose={() => setPopup(null)} />}
       {popup === 'trophies' && <TrophiesPopup onClose={() => setPopup(null)} />}

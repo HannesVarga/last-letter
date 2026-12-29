@@ -18,20 +18,21 @@ export function save(key: string, value: unknown) {
   }
 }
 
-/** The theme is stored as plain text because theme.js reads it before the app. */
-export function loadTheme(): 'dark' | 'light' {
+export type Theme = 'day' | 'night'
+
+/** Stored as plain text because theme.js reads it before the app. */
+export function loadTheme(): Theme {
   try {
-    return localStorage.getItem(`${PREFIX}theme`) === 'light' ? 'light' : 'dark'
+    return localStorage.getItem(`${PREFIX}look`) === 'night' ? 'night' : 'day'
   } catch {
-    return 'dark'
+    return 'day'
   }
 }
 
-export function saveTheme(theme: 'dark' | 'light') {
+export function saveTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#ECE6FF' : '#181733')
   try {
-    localStorage.setItem(`${PREFIX}theme`, theme)
+    localStorage.setItem(`${PREFIX}look`, theme)
   } catch {
     // See save().
   }

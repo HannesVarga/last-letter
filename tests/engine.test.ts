@@ -39,6 +39,27 @@ describe('answers', () => {
     assert.equal(g.v.chain.length, 1)
   })
 
+  test('typing on from the letter on the screen works', () => {
+    const g = football()
+    g.say('Zlatan')
+    assert.equal(g.say('eymar').chain[1].text, 'Neymar')
+    assert.equal(g.v.chain[1].corrected, undefined)
+    g.say('Roberto Carlos')
+    // The rest of a word that nobody knows counts as one wrong answer, and can be proved as a whole.
+    assert.equal(g.v.letter, 'R')
+    assert.equal(g.say('undberg').attempt?.text, 'Rundberg')
+    assert.equal(g.v.misses, 1)
+  })
+
+  test('typing on works for a double letter too, and for typos', () => {
+    const g = play(tinyBook('artists', [['Q1', 'Aaliyah', 90, 0, { ml: 9e6 }], ['Q2', 'Shakira', 99, 0, { ml: 9e7 }], ['Q3', 'Nirvana', 99, 0, { ml: 9e7 }], ['Q4', 'Amy Winehouse', 99, 0, { ml: 9e7 }]]))
+    g.say('Shakira')
+    assert.equal(g.say('aliyah').chain[1].text, 'Aaliyah')
+    const h = play(tinyBook('artists', [['Q2', 'Shakira', 99, 0, { ml: 9e7 }], ['Q4', 'Amy Winehouse', 99, 0, { ml: 9e7 }]]))
+    h.say('Shakira')
+    assert.equal(h.say('my winehose').chain[1].text, 'Amy Winehouse')
+  })
+
   test('nicknames of one player count as the same answer', () => {
     const g = play(tinyBook('footballers', [['Q1', 'Zlatan Ibrahimović', 120, ['Zlatan']], ['Q9', 'Arijon Ibrahimović', 18], ['Q2', 'Nani', 60], ['Q3', 'Ivan Perišić', 60]]))
     g.say('Zlatan')

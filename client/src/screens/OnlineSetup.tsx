@@ -1,70 +1,72 @@
 import { useEffect, useRef, useState } from 'react'
-import { CHOICE_INFO } from '../../../shared/categories.ts'
-import { MAX_PLAYERS, MIN_PLAYERS, type Reply, type Seat } from '../../../shared/engine.ts'
-import { cleanSettings, CLASSIC, sameSettings, type Settings } from '../../../shared/settings.ts'
-import { cleanCode, CODE_LENGTH, type RoomView } from '../../../shared/protocol.ts'
+import { MAX_PLAYERS, MIN_PLAYERS, type Reply } from '../../../shared/engine.ts'
+import { cleanCode, cleanName, CODE_LENGTH, type RoomView } from '../../../shared/protocol.ts'
+import { cleanSettings, CLASSIC, sameSettings, TOGETHER, type Settings } from '../../../shared/settings.ts'
 import { load, save } from '../lib/store.ts'
 import type { Online } from '../lib/useOnline.ts'
-import { Avatar } from '../ui/Avatars.tsx'
-import { CategoryPicker } from '../ui/bits.tsx'
-import { Back, Check, CHOICE_ICONS, Copy, Link, Share } from '../ui/Icons.tsx'
+import { count, say } from '../ui/bits.tsx'
+import { Fit } from '../ui/Fit.tsx'
+import { Go } from '../ui/Go.tsx'
 import { QrCode } from '../ui/Qr.tsx'
-import { SettingsPanel, SettingsTags } from '../ui/Settings.tsx'
-import { NameField, nameOf, type NameValue } from '../ui/NameField.tsx'
+import { categorySlot, houseRules, paceParts, pick, readRules, SIDES } from '../ui/rules.ts'
+import { NameWord, Sentences, type Line } from '../ui/Sentence.tsx'
+import { NOBODY, type NameValue } from './LocalSetup.tsx'
 
-export function OnlineEntry({ online, invite, onBack }: { online: Online; invite: string; onBack: () => void }) {
-  const [name, setName] = useState<NameValue>(() => load('online-name', { text: '', guest: false }))
+export function OnlineEntry({ online, invite }: { online: Online; invite: string }) {
+  const [name, setName] = useState(() => { const last = load<NameValue>('online-name', NOBODY); return last.guest ? '' : last.text })
   const [code, setCode] = useState(invite)
-  const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState<'create' | 'join' | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const chosen = nameOf(name, '')
+  const field = useRef<HTMLInputElement>(null)
 
   // Start waking a sleeping server while the player types their name.
   useEffect(() => { fetch('/api/health').catch(() => {}) }, [])
 
   const go = async (what: 'create' | 'join') => {
-    setChecked(true)
-    if (chosen === null) return
-    if (what === 'join' && cleanCode(code).length !== CODE_LENGTH) return setError(`Room codes have ${CODE_LENGTH} characters.`)
-    save('online-name', name)
+    if (what === 'join' && cleanCode(code).length !== CODE_LENGTH) {
+      setError(`Room codes have ${CODE_LENGTH} characters.`)
+      return field.current?.focus()
+    }
+    const known = cleanName(name)
+    save('online-name', { text: name, guest: !known } satisfies NameValue)
     setBusy(what)
     setError(null)
     online.clearMessage()
-    const reply = await (what === 'create' ? online.create(chosen) : online.join(cleanCode(code), chosen))
+    const reply = await (what === 'create' ? online.create(known) : online.join(cleanCode(code), known))
     if (!reply.ok) setError(reply.error)
     setBusy(null)
   }
 
   const join = (
-    <form className="panel entry" onSubmit={(e) => { e.preventDefault(); void go('join') }}>
-      <h2>{invite ? 'You’re invited' : 'Join a room'}</h2>
-      <label htmlFor="code">Room code</label>
-      <input id="code" className="input code-input" value={code} onChange={(e) => setCode(cleanCode(e.target.value))} placeholder={`${CODE_LENGTH} characters`} enterKeyHint="go" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
-      <button type="submit" className="button purple big" disabled={!!busy}>{busy === 'join' ? 'Joining…' : 'Join room'}</button>
+    <form className="way c3" key="join" onSubmit={(e) => { e.preventDefault(); void go('join') }}>
+      <div className="way-text">
+        <h2>{invite ? 'You’re invited' : 'Join a friend'}</h2>
+        <p>{invite ? 'The code is already filled in.' : 'Type the code they gave you.'}</p>
+      </div>
+      <input ref={field} id="code" className="code-input" aria-label="Room code" value={code} onChange={(e) => { setCode(cleanCode(e.target.value)); setError(null) }} placeholder="Code" enterKeyHint="go" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+      <button type="submit" className="block big-block" disabled={!!busy}>{busy === 'join' ? 'Joining…' : 'Join'}</button>
     </form>
   )
   const create = (
-    <section className="panel entry">
-      <h2>Create a room</h2>
-      <p>You get a code to send to up to three friends. You pick the category and play first.</p>
-      <button type="button" className="button primary big" disabled={!!busy} onClick={() => void go('create')}>{busy === 'create' ? 'Creating…' : 'Create room'}</button>
-    </section>
+    <button type="button" key="create" className="way way-button c1" disabled={!!busy} onClick={() => void go('create')}>
+      <Fit text={busy === 'create' ? 'One moment' : 'Start a room'} />
+      <span className="about">You get a code to send to up to three friends</span>
+    </button>
   )
+  const problem = error ?? online.message
 
   return (
-    <main className="setup">
-      <button type="button" className="link" onClick={onBack}><Back size={18} /> Main menu</button>
-      <h1>Online</h1>
-      {(error ?? online.message) && <p className="banner bad" role="alert">{error ?? online.message}</p>}
-      {online.waking && <p className="banner warn" role="status">Waking up the game server. This can take a minute.</p>}
-      <section className="panel setup-panel"><NameField id="online-name" label="Your name" value={name} onChange={setName} error={checked && chosen === null} /></section>
-      <div className="entries">{invite ? <>{join}{create}</> : <>{create}{join}</>}</div>
+    <main className="page c0 online">
+      <h1 className="sr">Online</h1>
+      <Sentences lines={[{ id: 'who', parts: ['I’m ', { key: 'name', node: <NameWord id="online-name" label="Your name" value={name} placeholder="Guest" onChange={setName} /> }, invite ? '. Let me in!' : ' and I want to play with friends.'] }]} />
+      {problem && <p className="alert" role="alert">{problem}</p>}
+      {online.waking && <p className="alert" role="status">Waking up the game server. This can take a minute.</p>}
+      <div className="ways">{invite ? [join, create] : [create, join]}</div>
     </main>
   )
 }
 
-function CopyButton({ text, label, icon }: { text: string; label: string; icon: 'code' | 'link' }) {
+function CopyButton({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState<boolean | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -74,8 +76,7 @@ function CopyButton({ text, label, icon }: { text: string; label: string; icon: 
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setDone(null), 2_000)
   }
-  const Icon = done ? Check : icon === 'code' ? Copy : Link
-  return <button type="button" className="button quiet" onClick={copy}><Icon size={18} /> {done === null ? label : done ? 'Copied' : 'Copy blocked, select it instead'}</button>
+  return <button type="button" className="act" onClick={copy}>{done === null ? label : done ? 'Copied' : 'Copying is blocked here'}</button>
 }
 
 /** The code, and quicker ways to get friends in: scan it, or send them the link. */
@@ -85,40 +86,38 @@ function Invite({ code }: { code: string }) {
   const reachable = !/^(localhost|127\.|\[::1\])/.test(location.hostname)
   const sheet = matchMedia('(pointer: coarse)').matches && 'share' in navigator
   return (
-    <section className="panel lobby-code">
-      <div className="lobby-ways">
-        <div>
-          <p id="code-label">Room code</p>
-          <p className="code" aria-labelledby="code-label" aria-description={[...code].join(' ')}>{code}</p>
-          {reachable && <p className="hint">or scan to join</p>}
+    <section className="invite" aria-label="Invite friends">
+      <div className="invite-code">
+        <p id="code-label">Send this code to your friends{reachable && ', or let them scan it'}</p>
+        <p className="code" aria-labelledby="code-label" aria-description={[...code].join(' ')}><Fit text={code} /></p>
+        <div className="acts">
+          {sheet
+            ? <button type="button" className="block" onClick={() => void navigator.share({ title: 'Last Letter', text: `Join my Last Letter game with the code ${code}`, url: link }).catch(() => {})}>Invite friends</button>
+            : <CopyButton text={link} label="Copy the link" />}
+          <CopyButton text={code} label="Copy the code" />
         </div>
-        {reachable && <QrCode text={link} label="QR code that opens this room" />}
       </div>
-      <div className="row center">
-        <CopyButton text={code} label="Copy code" icon="code" />
-        {sheet
-          ? <button type="button" className="button purple" onClick={() => void navigator.share({ title: 'Last Letter', text: `Join my Last Letter game with the code ${code}`, url: link }).catch(() => {})}><Share size={18} /> Invite friends</button>
-          : <CopyButton text={link} label="Copy link" icon="link" />}
-      </div>
+      {reachable && <QrCode text={link} label="QR code that opens this room" />}
     </section>
   )
 }
 
-export function Lobby({ room, online, onLeave }: { room: RoomView; online: Online; onLeave: () => void }) {
+export function Lobby({ room, online }: { room: RoomView; online: Online }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const host = room.you === 0
-  const count = room.names.filter((n) => n !== null).length
-  const ready = count >= MIN_PLAYERS
-  const Icon = CHOICE_ICONS[room.category]
-  const change = (settings: Settings) => {
-    save('settings', settings)
-    void run(() => online.setSettings(settings))
+  const players = room.names.filter((n) => n !== null).length
+  const ready = players >= MIN_PLAYERS
+  const { settings } = room
+  const change = (next: Settings) => {
+    save('settings', next)
+    void run(() => online.setSettings(next))
   }
+  const set = (part: Partial<Settings>) => change({ ...settings, ...part })
   // A new room starts with the settings its host used last time.
   useEffect(() => {
     const mine = cleanSettings(load('settings', null))
-    if (host && count === 1 && !room.abandonedBy && sameSettings(room.settings, CLASSIC) && !sameSettings(mine, CLASSIC)) void online.setSettings(mine)
+    if (host && players === 1 && !room.abandonedBy && sameSettings(settings, CLASSIC) && !sameSettings(mine, CLASSIC)) void online.setSettings(mine)
   }, [])
   const run = async (job: () => Promise<Reply>) => {
     setBusy(true)
@@ -126,35 +125,39 @@ export function Lobby({ room, online, onLeave }: { room: RoomView; online: Onlin
     setError(reply.ok ? null : reply.error)
     setBusy(false)
   }
+  const { together } = settings
+  const lines: Line[] = host
+    ? [
+        { id: 'what', parts: [
+          'We’ll play ', categorySlot(room.category, (c) => void run(() => online.setCategory(c))), ' ',
+          pick<boolean>('sides', 'Sides', SIDES.find((s) => s.value === together)!.text, together, SIDES, (team) => change(team ? TOGETHER : CLASSIC)),
+          ...(together ? ['.'] : [',', ...paceParts(settings, set, true)]),
+        ] },
+        together ? { id: 'clock', small: true, parts: ['One clock for everyone. It starts at 60 seconds, and every answer adds a few more.'] } : houseRules(settings, change, false),
+      ]
+    : readRules(room.category, settings)
+  const status = (i: number) => (!room.connected[i] ? 'Reconnecting…' : [i === room.you ? 'You' : 'Here', i === 0 && 'host', ready && i === room.starter && 'plays first', room.wins[i] > 0 && count(room.wins[i], 'win')].filter(Boolean).join(', '))
   return (
-    <main className="setup">
-      <button type="button" className="link" onClick={onLeave}><Back size={18} /> Leave room</button>
-      <h1>{ready ? 'Ready when you are' : 'Waiting for friends'}</h1>
-      {room.abandonedBy && <p className="banner warn" role="status">{room.abandonedBy} left, so that game doesn’t count.</p>}
-      {online.lost && <p className="banner warn" role="status">Connection lost. Reconnecting…</p>}
+    <main className="page cn lobby">
+      <h1 className="sr">{ready ? 'Ready when you are' : 'Waiting for friends'}</h1>
+      {room.abandonedBy && <p className="alert" role="status">{room.abandonedBy} left, so that game doesn’t count.</p>}
+      {online.lost && <p className="alert" role="status">Connection lost. Reconnecting…</p>}
       <Invite code={room.code} />
-      <section className="lobby-seats" aria-live="polite">
+      <ul className="seats" aria-live="polite" aria-label="Players">
         {room.names.map((name, i) => (
-          <div key={i} className={`panel lobby-seat ${name ? '' : 'empty'}`}>
-            <Avatar seat={i as Seat} />
-            <span>
-              <strong>{name ?? 'Free seat'}</strong>
-              <small>{name === null ? (i < MIN_PLAYERS ? 'Send them the code' : 'Optional') : !room.connected[i] ? 'Reconnecting…' : [i === room.you ? 'You' : 'Connected', i === 0 && 'Host', ready && i === room.starter && 'Plays first', room.wins[i] > 0 && `${room.wins[i]} ${room.wins[i] === 1 ? 'win' : 'wins'}`].filter(Boolean).join(' · ')}</small>
-            </span>
-          </div>
+          <li key={i} className={name ? `seat c${i}` : 'seat free'}>
+            {name ? <Fit text={name} widest={120} /> : <span className="seat-free">{i < MIN_PLAYERS ? 'Waiting…' : 'Free seat'}</span>}
+            <small>{name ? status(i) : i < MIN_PLAYERS ? 'Send them the code' : 'Optional'}</small>
+          </li>
         ))}
-      </section>
-      <section className="panel setup-panel">
-        {host
-          ? <CategoryPicker value={room.category} onChange={(c) => void run(() => online.setCategory(c))} />
-          : <p className="picked"><Icon size={34} /><span><small>{room.names[0]} is picking the category</small><strong>{CHOICE_INFO[room.category].label}</strong></span></p>}
-        {host ? <SettingsPanel value={room.settings} onChange={change} /> : <SettingsTags value={room.settings} />}
-        {error && <p className="field-error" role="alert">{error}</p>}
-        {host
-          ? <button type="button" className="button primary big" disabled={!ready || busy || online.lost} onClick={() => void run(online.start)}>{!ready ? 'Waiting for someone to join' : busy ? 'Starting…' : `Start with ${count} players`}</button>
-          : <p className="hint">The game starts when {room.names[0]} is ready.</p>}
-        {ready && count < MAX_PLAYERS && <p className="hint">{MAX_PLAYERS - count === 1 ? 'One more friend' : `Up to ${MAX_PLAYERS - count} more friends`} can still join with the same code.</p>}
-      </section>
+      </ul>
+      <Sentences lines={lines} />
+      {!host && <p className="say say-small">{room.names[0]} picks the game and starts it.</p>}
+      {host && ready && players < MAX_PLAYERS && <p className="say say-small">There’s room for {say(MAX_PLAYERS - players)} more with the same code.</p>}
+      {error && <p className="alert" role="alert">{error}</p>}
+      {host && (ready
+        ? <Go tone={0} disabled={busy || online.lost} onClick={() => void run(online.start)}>{busy ? 'Starting' : 'Let’s play'}</Go>
+        : <p className="go go-wait">Waiting for someone to join</p>)}
     </main>
   )
 }

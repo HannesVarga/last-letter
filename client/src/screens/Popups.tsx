@@ -2,23 +2,23 @@ import { useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import type { GameView, ProofInput, Reply, Seat } from '../../../shared/engine.ts'
 import type { Session } from '../lib/session.ts'
-import { Art } from '../ui/Art.tsx'
-import { listNames, regionName, SmallRing } from '../ui/bits.tsx'
+import { Photo } from '../ui/Art.tsx'
+import { listNames, regionName } from '../ui/bits.tsx'
+import { Seconds } from '../ui/Clock.tsx'
 import { Dialog } from '../ui/Dialog.tsx'
-import { Search, Shield } from '../ui/Icons.tsx'
 
 /** "Which Supernatural?" */
 export function ChoosePopup({ session }: { session: Session }) {
   const { view, act } = session
   return (
-    <Dialog title="Which one?" onClose={() => void act({ type: 'choose', id: null })} aside={<SmallRing session={session} />}>
+    <Dialog title="Which one?" onClose={() => void act({ type: 'choose', id: null })} aside={<Seconds session={session} />}>
       <p>More than one title has that name.</p>
       <ul className="options">
         {view.options.map((o, i) => (
           <li key={o.id}>
             <button type="button" className="option" data-focus={i === 0 || undefined} onClick={() => void act({ type: 'choose', id: o.id })}>
-              <Art category={view.current} id={o.id} name={o.title} size="thumb" />
-              <span><strong>{o.title}</strong><small>{[o.kind === 's' ? 'Series' : 'Film', o.year, o.country && regionName(o.country)].filter(Boolean).join(' · ')}</small></span>
+              <span><strong>{o.title}</strong><small>{[o.kind === 's' ? 'Series' : 'Film', o.year, o.country && regionName(o.country)].filter(Boolean).join(', ')}</small></span>
+              <Photo category={view.current} id={o.id} plain />
             </button>
           </li>
         ))}
@@ -49,7 +49,7 @@ export function ProvePopup({ session, onClose, onSent }: { session: Session; onC
     else setError(reply.error)
   }
   return (
-    <Dialog title={`Prove “${attempt.text}”`} onClose={onClose} aside={<SmallRing session={session} />}>
+    <Dialog title={`Prove “${attempt.text}”`} onClose={onClose} aside={<Seconds session={session} />}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); void send() }}>
         {known
           ? <p>Open <a href={known.url} target="_blank" rel="noreferrer">{known.name} on Spotify</a>, read the monthly listeners and enter them here. {judges.length > 1 ? 'The others' : asked} will check.</p>
@@ -68,8 +68,8 @@ export function ProvePopup({ session, onClose, onSent }: { session: Session; onC
             )}
           </>
         )}
-        {error && <p className="field-error" role="alert">{error}</p>}
-        <button type="submit" className="button primary">Ask {asked}</button>
+        {error && <p className="alert" role="alert">{error}</p>}
+        <button type="submit" className="block">Ask {asked}</button>
       </form>
     </Dialog>
   )
@@ -91,26 +91,26 @@ export function ReviewPopup({ session }: { session: Session }) {
     <dl className="facts">
       <div><dt>Answer</dt><dd className="answer">{p.text}</dd></div>
       <div><dt>{proof.label}</dt><dd>{p.proof}</dd></div>
-      {p.listeners && <div><dt>Monthly listeners</dt><dd>{p.listeners.toLocaleString('en')}{p.spotify && <> · <a href={p.spotify} target="_blank" rel="noreferrer">Check on Spotify</a></>}</dd></div>}
+      {p.listeners && <div><dt>Monthly listeners</dt><dd>{p.listeners.toLocaleString('en')}{p.spotify && <>. <a href={p.spotify} target="_blank" rel="noreferrer">Check on Spotify</a></>}</dd></div>}
     </dl>
   )
   if (!deciding) {
     return (
-      <Dialog title={`${listNames(pending.map((j) => j.name))} ${pending.length > 1 ? 'are' : 'is'} deciding`} aside={<SmallRing session={session} />}>
+      <Dialog title={`${listNames(pending.map((j) => j.name))} ${pending.length > 1 ? 'are' : 'is'} deciding`} aside={<Seconds session={session} />}>
         {facts}
-        <p className="hint"><span className="dots" aria-hidden="true"><i /><i /><i /></span> {several ? 'It counts if at least half accept. Votes that don’t come within a minute count as yes.' : 'If they don’t answer within a minute, it counts.'}</p>
+        <p>{several ? 'It counts if at least half accept. Votes that don’t come within a minute count as yes.' : 'If they don’t answer within a minute, it counts.'}</p>
       </Dialog>
     )
   }
   return (
-    <Dialog title={you !== null ? `Is ${author} right?` : several ? 'Show the others' : `Pass the device to ${judges[0].name}`} aside={<SmallRing session={session} />}>
+    <Dialog title={you !== null ? `Is ${author} right?` : several ? 'Show the others' : `Pass the device to ${judges[0].name}`} aside={<Seconds session={session} />}>
       <p>{you === null && <strong>{several ? `${listNames(judges.map((j) => j.name))}, decide together. ` : `${judges[0].name}, it’s your call. `}</strong>}{p.kind === 'listeners' ? 'This artist isn’t in our listener ranking. They need 50,000 monthly listeners.' : `We couldn’t find this. Accept and it counts as written.`}</p>
       {facts}
-      {several && you !== null && <p className="hint">It counts if at least half of you accept.</p>}
-      <a className="link" href={lookup} target="_blank" rel="noreferrer"><Search size={18} /> Look it up</a>
-      <div className="row">
-        <button type="button" className="button primary" onClick={() => void act({ type: 'review', accept: true })}><Shield size={20} /> Accept</button>
-        <button type="button" className="button danger" onClick={() => void act({ type: 'review', accept: false })}>Decline</button>
+      {several && you !== null && <p>It counts if at least half of you accept.</p>}
+      <p><a href={lookup} target="_blank" rel="noreferrer">Look it up</a></p>
+      <div className="acts">
+        <button type="button" className="block" onClick={() => void act({ type: 'review', accept: true })}>Accept</button>
+        <button type="button" className="block second" onClick={() => void act({ type: 'review', accept: false })}>Decline</button>
       </div>
     </Dialog>
   )

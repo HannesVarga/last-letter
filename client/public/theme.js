@@ -1,4 +1,4 @@
-// Runs before the first paint so a saved light theme does not flash dark.
+// Runs before the first paint, so the night version does not flash bright.
 try {
-  if (localStorage.getItem('last-letter:theme') === 'light') document.documentElement.dataset.theme = 'light'
+  if (localStorage.getItem('last-letter:look') === 'night') document.documentElement.dataset.theme = 'night'
 } catch {}

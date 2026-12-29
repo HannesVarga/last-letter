@@ -9,10 +9,10 @@ export class ErrorScreen extends Component<{ children: ReactNode }, { failed: bo
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <main className="setup" role="alert">
-        <h1>That wasn’t supposed to happen</h1>
-        <p>The game hit an error. Reload to continue. Online games pick up where you left off.</p>
-        <button type="button" className="button primary big" onClick={() => location.reload()}>Reload</button>
+      <main className="page c0" role="alert">
+        <h1 className="say">That wasn’t supposed to happen.</h1>
+        <p className="say say-small">The game hit an error. Reload to continue. Online games pick up where you left off.</p>
+        <button type="button" className="block big-block" onClick={() => location.reload()}>Reload</button>
       </main>
     )
   }

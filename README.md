@@ -9,6 +9,8 @@ A word chain game for one to four players. Name something from the category, and
 - **Solo:** take on the computer at three levels, or the clock.
 - **Daily challenge:** one category and one first letter for everyone, once a day, with scores to beat and a result to share.
 
+A game ends as a poster: the whole chain, every answer in the colour of whoever said it, ready to save or send.
+
 Trophies reward things such as beating the best computer, long chains and answers for every letter. They stay on the device.
 
 There are no accounts and no rounds. A game ends when someone has no answer and someone else does. In Team up, you all play for the longest chain instead.
@@ -54,6 +56,7 @@ Settings are optional and listed in [.env.example](.env.example). The useful one
 ## Rules worth knowing
 
 - Capitals, accents, spaces and punctuation don't matter: `ngolo kante` becomes N'Golo Kanté. Digits don't count as letters, so CR7 ends on R.
+- The first letter is already on the screen. Type the whole answer, or just go on from there: after K, `anté` is Kanté.
 - One wrong letter in an answer of seven letters or more is forgiven when it is clear what was meant: `Critiano Ronaldo` counts. Shorter answers only get that for well-known names.
 - A surname is enough for well-known footballers and actors: `Clooney` is George Clooney.
 - One person is one answer. After Zlatan, Ibrahimović is taken. A title is also one answer in every language, and Home Alone blocks its numbered sequels. Video games work the same way.

@@ -18,7 +18,7 @@ describe('a shared clock', () => {
     g.wait(READY_MS + 10_000)
     const v = g.say('Sweden')
     assert.deepEqual([v.timer!.left, v.chain[0].gain, v.turn, v.letter], [56_000, 6, 1, 'N'])
-    assert.match(v.notice!.text, /Sweden! \+6 seconds/)
+    assert.match(v.notice!.text, /Sweden! 6 seconds more/)
   })
 
   test('answering during the first moment gives no head start', () => {
@@ -30,7 +30,7 @@ describe('a shared clock', () => {
     assert.equal(gainOf(0, true), 9)
     const g = play(tinyBook('footballers', [['Q1', 'Pelé', 160], ['Q2', 'Emil Nobody', 3], ['Q3', 'Yaya', 90]]), { settings: TOGETHER, first: 'P' })
     g.say('Pelé')
-    assert.match(g.say('Emil Nobody').notice!.text, /A deep cut: \+9 seconds/)
+    assert.match(g.say('Emil Nobody').notice!.text, /A deep cut: 9 seconds more/)
   })
 
   test('ends for everyone when it runs out, without a winner', () => {
