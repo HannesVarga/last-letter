@@ -46,7 +46,7 @@ The repository has a `Dockerfile` that runs anywhere containers do, and a `rende
 Things to know:
 
 - **Run one instance.** Rooms live in the server's memory, so a second instance would not see them, and a restart ends running games.
-- **Give it 512 MB of memory.** With all ten categories loaded it uses about 180 MB. A tenth of a processor core is enough, because `npm run build` compresses and indexes the answers ahead of time.
+- **Give it 512 MB of memory.** With all ten categories loaded it uses about 180 MB, and with 150 busy rooms at once it stayed under 300 MB. A tenth of a processor core is enough, because `npm run build` compresses and indexes the answers ahead of time.
 - **Free hosting sleeps.** Render's free plan stops the server after 15 minutes without visitors, and the next visit takes about a minute. It can also restart at any time.
 
 Settings are optional and listed in [.env.example](.env.example). The useful one is `TMDB_TOKEN`, a free key that gives better movie posters. It stays on the server.

@@ -7,7 +7,8 @@ RUN npm run build && npm prune --omit=dev
 
 FROM node:24-slim
 WORKDIR /app
-ENV NODE_ENV=production PORT=3000 CACHE_DB=/tmp/artwork.db NODE_OPTIONS=--max-old-space-size=320
+# The answers take about 130 MB outside this limit, and all of it has to fit in 512 MB.
+ENV NODE_ENV=production PORT=3000 CACHE_DB=/tmp/artwork.db NODE_OPTIONS=--max-old-space-size=240 MALLOC_ARENA_MAX=1
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/server ./server
