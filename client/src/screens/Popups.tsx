@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
-import { other, type ProofInput, type Reply } from '../../../shared/engine.ts'
+import type { GameView, ProofInput, Reply, Seat } from '../../../shared/engine.ts'
 import type { Session } from '../lib/session.ts'
 import { Art } from '../ui/Art.tsx'
-import { regionName } from '../ui/bits.tsx'
+import { listNames, regionName } from '../ui/bits.tsx'
 import { Dialog } from '../ui/Dialog.tsx'
 import { Shield } from '../ui/Icons.tsx'
 import { NeonRing } from '../ui/NeonRing.tsx'
@@ -34,6 +34,9 @@ export function ChoosePopup({ session }: { session: Session }) {
   )
 }
 
+/** The players who judge an answer: everyone still in the game except its author. */
+const judgesOf = (view: GameView, author: Seat) => view.players.flatMap((p, seat) => (p.out || seat === author ? [] : [{ name: p.name, seat: seat as Seat }]))
+
 /** The player explains an answer we could not find. */
 export function ProvePopup({ session, onClose }: { session: Session; onClose: () => void }) {
   const { view, act } = session
@@ -44,7 +47,8 @@ export function ProvePopup({ session, onClose }: { session: Session; onClose: ()
   if (!attempt) return null
   const known = attempt.artist
   const { proof } = CATEGORY_INFO[view.category]
-  const opponent = view.players[other(view.turn)].name
+  const judges = judgesOf(view, view.turn)
+  const asked = judges.length > 1 ? 'the others' : judges[0].name
   const correctionUsed = view.players[view.turn].correctionUsed
   const spelling = !known && input.kind === 'spelling'
   const needsListeners = view.category === 'artists' && !spelling
@@ -58,7 +62,7 @@ export function ProvePopup({ session, onClose }: { session: Session; onClose: ()
     <Dialog title={`Prove “${attempt.text}”`} onClose={onClose} aside={<Ring session={session} />}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); void send() }}>
         {known
-          ? <p>Open <a href={known.url} target="_blank" rel="noreferrer">{known.name} on Spotify</a>, read the monthly listeners and enter them here. {opponent} will check.</p>
+          ? <p>Open <a href={known.url} target="_blank" rel="noreferrer">{known.name} on Spotify</a>, read the monthly listeners and enter them here. {judges.length > 1 ? 'The others' : asked} will check.</p>
           : (
             <fieldset className="choice">
               <legend>What went wrong?</legend>
@@ -81,21 +85,23 @@ export function ProvePopup({ session, onClose }: { session: Session; onClose: ()
           </>
         )}
         {error && <p className="field-error" role="alert">{error}</p>}
-        <button type="submit" className="button primary">Ask {opponent}</button>
+        <button type="submit" className="button primary">Ask {asked}</button>
       </form>
     </Dialog>
   )
 }
 
-/** The opponent decides; the proposing player sees that they are waiting. */
+/** The others decide; the proposing player and spectators see who they are waiting for. */
 export function ReviewPopup({ session }: { session: Session }) {
   const { view, you, act } = session
   const p = view.proposal
   if (!p) return null
   const author = view.players[p.by].name
-  const reviewer = view.players[other(p.by)].name
+  const judges = judgesOf(view, p.by)
+  const several = judges.length > 1
+  const pending = judges.filter((j) => !p.voted.includes(j.seat))
   const { proof } = CATEGORY_INFO[view.category]
-  const deciding = you === null || you !== p.by
+  const deciding = you === null || pending.some((j) => j.seat === you)
   const facts = (
     <dl className="facts">
       <div><dt>Answer</dt><dd className="answer">{p.text}</dd></div>
@@ -105,16 +111,17 @@ export function ReviewPopup({ session }: { session: Session }) {
   )
   if (!deciding) {
     return (
-      <Dialog title={`${reviewer} is deciding`} aside={<Ring session={session} />}>
+      <Dialog title={`${listNames(pending.map((j) => j.name))} ${pending.length > 1 ? 'are' : 'is'} deciding`} aside={<Ring session={session} />}>
         {facts}
-        <p className="hint"><span className="dots" aria-hidden="true"><i /><i /><i /></span> If they don’t answer within a minute, it counts.</p>
+        <p className="hint"><span className="dots" aria-hidden="true"><i /><i /><i /></span> {several ? 'It counts if at least half accept. Votes that don’t come within a minute count as yes.' : 'If they don’t answer within a minute, it counts.'}</p>
       </Dialog>
     )
   }
   return (
-    <Dialog title={you === null ? `Pass the device to ${reviewer}` : `Is ${author} right?`} aside={<Ring session={session} />}>
-      <p>{you === null && <strong>{reviewer}, it’s your call. </strong>}{p.kind === 'spelling' ? `${author} says this is a typo. Accept and it gets corrected.` : p.kind === 'listeners' ? 'This artist isn’t in our listener ranking. They need 50,000 monthly listeners.' : `We couldn’t find this. Accept and it counts as written.`}</p>
+    <Dialog title={you !== null ? `Is ${author} right?` : several ? 'Show the others' : `Pass the device to ${judges[0].name}`} aside={<Ring session={session} />}>
+      <p>{you === null && <strong>{several ? `${listNames(judges.map((j) => j.name))}, decide together. ` : `${judges[0].name}, it’s your call. `}</strong>}{p.kind === 'spelling' ? `${author} says this is a typo. Accept and it gets corrected.` : p.kind === 'listeners' ? 'This artist isn’t in our listener ranking. They need 50,000 monthly listeners.' : `We couldn’t find this. Accept and it counts as written.`}</p>
       {facts}
+      {several && you !== null && <p className="hint">It counts if at least half of you accept.</p>}
       {p.suspicious && <p className="banner warn">Careful: this is one letter away from an answer we know, so it may be a typo.</p>}
       <div className="row">
         <button type="button" className="button primary" onClick={() => void act({ type: 'review', accept: true })}><Shield size={20} /> Accept</button>

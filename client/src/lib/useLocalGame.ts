@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Game, other, type Action, type Reply } from '../../../shared/engine.ts'
+import { Game, type Action, type Reply } from '../../../shared/engine.ts'
 import type { Category } from '../../../shared/pack.ts'
 import { getBook } from './packs.ts'
 import type { Session } from './session.ts'
@@ -20,7 +20,7 @@ export function useLocalGame() {
     }
   }, [])
 
-  const start = useCallback(async (category: Category, names: [string, string]) => {
+  const start = useCallback(async (category: Category, names: string[]) => {
     game.current = new Game(await getBook(category), { mode: 'local', names })
     publish()
   }, [publish])
@@ -28,9 +28,9 @@ export function useLocalGame() {
   const act = useCallback(async (action: Action): Promise<Reply> => {
     const g = game.current
     if (!g) return { ok: false, error: 'No game is running.' }
-    // Both players share the device, so the review always comes from the other one.
+    // Everyone shares the device, so a review always comes from the others.
     const { turn } = g.view(null)
-    const reply = g.act(action.type === 'review' ? other(turn) : turn, action)
+    const reply = g.act(action.type === 'review' ? g.standing.find((seat) => seat !== turn)! : turn, action)
     publish()
     return reply
   }, [publish])

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { WATCHING } from '../../shared/engine.ts'
 import type { Category } from '../../shared/pack.ts'
 import { cleanCode } from '../../shared/protocol.ts'
 import { record } from './lib/history.ts'
@@ -19,19 +20,35 @@ import { Exit, Help, Moon, SoundOff, SoundOn, Sun } from './ui/Icons.tsx'
 
 /** Sounds and history follow the game itself, wherever it runs. */
 function useGameEvents(session: Session | null) {
-  const before = useRef<{ id: string; answers: number; over: boolean } | null>(null)
+  const before = useRef<{ id: string; answers: number; over: boolean; out: number; lost: boolean } | null>(null)
   const view = session?.view
   const you = session?.you ?? null
   useEffect(() => {
     if (!view) return void (before.current = null)
-    const now = { id: view.id, answers: view.chain.length, over: view.phase === 'over' }
+    const now = {
+      id: view.id, answers: view.chain.length, over: view.phase === 'over', out: view.players.filter((p) => p.out).length,
+      lost: typeof you === 'number' && !!view.players[you].out,
+    }
     const last = before.current
     before.current = now
-    if (now.over) record(view)
+    if (now.over && you !== WATCHING) record(view)
     if (last?.id !== now.id) return
-    if (now.over && !last.over) sound(you === null || view.result!.winner === you ? 'win' : 'lose')
+    if (now.lost && !last.lost) sound('lose')
+    else if (now.over && !last.over) sound(now.lost ? 'pop' : 'win')
+    else if (now.out > last.out) sound(you === null ? 'lose' : 'pop')
     else if (now.answers > last.answers) sound('pop')
   }, [view, you])
+}
+
+/** What happens to a game when this player walks away from it. */
+function leaving({ view, you }: Session): string {
+  const standing = view.players.filter((p) => !p.out)
+  if (typeof you === 'number' && !view.players[you].out) {
+    // In a bigger online game, the others play on.
+    if (standing.length > 2) return 'You’ll be out, and the others keep playing.'
+    if (view.players.some((p) => p.out && p.out.reason !== 'left')) return `${standing.find((p) => p !== view.players[you])!.name} wins if you leave now.`
+  } else if (you !== null) return 'The others keep playing without you.'
+  return 'It ends without a winner and won’t be saved in your history.'
 }
 
 export function App() {
@@ -44,7 +61,7 @@ export function App() {
   const online = useOnline()
 
   const room = online.room?.view ?? null
-  const remote: Session | null = room?.game && online.room ? { view: room.game, at: online.room.at, you: room.you, act: online.act } : null
+  const remote: Session | null = room?.game && online.room ? { view: room.game, at: online.room.at, you: room.playing ?? WATCHING, act: online.act } : null
   const session = room ? remote : local.session
   const active = !!session && session.view.phase !== 'over'
   useGameEvents(session)
@@ -82,14 +99,13 @@ export function App() {
   }, [room, online.leave, local.stop])
   const askHome = () => (active ? setPopup('leave') : goHome())
 
-  const startLocal = useCallback((category: Category, names: [string, string]) => local.start(category, names), [local.start])
+  const startLocal = useCallback((category: Category, names: string[]) => local.start(category, names), [local.start])
 
   let content
   if (online.resuming && !room) content = <main className="setup"><h1>Getting you back in…</h1></main>
   else if (session) {
-    const away = room ? (room.connected[0] ? (room.connected[1] ? null : 1) : 0) : null
     content = active
-      ? <GameScreen key={session.view.id} session={session} lost={!!room && online.lost} away={away} />
+      ? <GameScreen key={session.view.id} session={session} lost={!!room && online.lost} away={room?.away ?? []} />
       : <GameOver session={session} onHistory={() => setPopup('history')} onHome={goHome} onNewGame={() => { if (room) void online.lobby(); else { local.stop(); setScreen('local') } }} />
   } else if (room) content = <Lobby room={room} online={online} onLeave={goHome} />
   else if (screen === 'local') content = <LocalSetup onBack={goHome} onStart={startLocal} />
@@ -112,7 +128,7 @@ export function App() {
       {popup === 'history' && <HistoryPopup onClose={() => setPopup(null)} />}
       {popup === 'leave' && active && (
         <Confirm title="Leave this game?" yes="Leave game" no="Keep playing" onNo={() => setPopup(null)} onYes={goHome}>
-          It ends without a winner and won’t be saved in your history.
+          {leaving(session)}
         </Confirm>
       )}
     </>

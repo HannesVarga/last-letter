@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import type { AnswerBook } from '../shared/answers.ts'
-import { Game, other, type Action, type Reply, type Seat } from '../shared/engine.ts'
+import { Game, MAX_PLAYERS, MIN_PLAYERS, WATCHING, type Action, type Reply, type Seat } from '../shared/engine.ts'
 import { CATEGORIES, type Category } from '../shared/pack.ts'
 import { CODE_ALPHABET, CODE_LENGTH, RECONNECT_MS, type RoomView, type Ticket } from '../shared/protocol.ts'
 
@@ -9,6 +9,9 @@ interface Player {
   token: string
   connection: string | null
   dropTimer: NodeJS.Timeout | null
+  /** Seat in the current game, or null for someone who joined after it started. */
+  seat: Seat | null
+  watching: boolean
 }
 
 const OK: Reply = { ok: true }
@@ -26,7 +29,8 @@ export class Room {
   readonly code: string
   touched = Date.now()
   private readonly hooks: RoomHooks
-  private players: [Player | null, Player | null] = [null, null]
+  /** Everyone in the room. The first one is the host. */
+  private players: Player[] = []
   private category: Category = 'footballers'
   private starter: Seat = 0
   private game: Game | null = null
@@ -40,17 +44,20 @@ export class Room {
   }
 
   get empty(): boolean {
-    return !this.players[0] && !this.players[1]
+    return !this.players.length
   }
 
-  seat(name: string, connection: string): Ticket | null {
-    const seat = this.players.findIndex((p) => !p)
-    if (seat < 0) return null
+  /** Adds someone to the room, or returns null when it is full. */
+  join(name: string, connection: string): Ticket | null {
+    if (this.players.length >= MAX_PLAYERS) return null
+    const taken = new Set(this.players.map((p) => p.name))
+    const free = (options: string[]) => options.find((n) => !taken.has(n))!
+    const numbers = [1, 2, 3, 4]
+    const shown = name
+      ? free([name, ...numbers.slice(1).map((n) => `${name.slice(0, 16)} ${n}`)])
+      : free([...numbers.slice(this.players.length), ...numbers].map((n) => `Guest ${n}`))
     const token = randomBytes(18).toString('base64url')
-    const opponent = this.players[seat === 0 ? 1 : 0]?.name
-    let shown = name || (opponent === 'Guest 1' || (seat === 1 && opponent !== 'Guest 2') ? 'Guest 2' : 'Guest 1')
-    if (shown === opponent) shown = `${shown.slice(0, 16)} 2`
-    this.players[seat] = { name: shown, token, connection, dropTimer: null }
+    this.players.push({ name: shown, token, connection, dropTimer: null, seat: null, watching: !!this.game && !this.game.over })
     this.abandonedBy = null
     this.broadcast()
     return { code: this.code, token }
@@ -58,7 +65,7 @@ export class Room {
 
   /** Gives a returning player their seat back. Returns the connection it replaced. */
   resume(token: string, connection: string): { replaced: string | null } | null {
-    const player = this.players.find((p) => p?.token === token)
+    const player = this.players.find((p) => p.token === token)
     if (!player) return null
     const replaced = player.connection !== connection ? player.connection : null
     if (player.dropTimer) clearTimeout(player.dropTimer)
@@ -69,22 +76,21 @@ export class Room {
   }
 
   disconnected(connection: string) {
-    const seat = this.seatOf(connection)
-    if (seat === null) return
-    const player = this.players[seat]!
+    const player = this.find(connection)
+    if (!player) return
     player.connection = null
     // The countdown keeps running, so dropping out cannot be used to pause it.
-    player.dropTimer = setTimeout(() => this.remove(seat), this.hooks.reconnectMs ?? RECONNECT_MS)
+    player.dropTimer = setTimeout(() => this.remove(player), this.hooks.reconnectMs ?? RECONNECT_MS)
     this.broadcast()
   }
 
   leave(connection: string) {
-    const seat = this.seatOf(connection)
-    if (seat !== null) this.remove(seat)
+    const player = this.find(connection)
+    if (player) this.remove(player)
   }
 
   setCategory(connection: string, category: unknown): Reply {
-    if (this.seatOf(connection) !== 0) return no('Only the host picks the category.')
+    if (!this.isHost(connection)) return no('Only the host picks the category.')
     if (this.game && !this.game.over) return no('The game has already started.')
     if (!CATEGORIES.includes(category as Category)) return no('Unknown category.')
     this.category = category as Category
@@ -95,16 +101,16 @@ export class Room {
   }
 
   async start(connection: string): Promise<Reply> {
-    if (this.seatOf(connection) !== 0) return no('Only the host can start the game.')
+    if (!this.isHost(connection)) return no('Only the host can start the game.')
     if (this.starting || (this.game && !this.game.over)) return no('The game has already started.')
-    if (!this.players[0] || !this.players[1]) return no('Wait for your opponent to join.')
+    if (this.players.length < MIN_PLAYERS) return no('Wait for someone to join.')
     this.starting = true
     try {
       const book = await this.hooks.book(this.category)
-      const [a, b] = this.players
-      if (!a || !b) return no('Your opponent left.')
-      this.game = new Game(book, { mode: 'online', names: [a.name, b.name], starter: this.starter })
-      this.starter = other(this.starter)
+      if (this.players.length < MIN_PLAYERS) return no('Everyone else left.')
+      this.players.forEach((p, i) => Object.assign(p, { seat: i, watching: false }))
+      this.game = new Game(book, { mode: 'online', names: this.players.map((p) => p.name), starter: this.starter })
+      this.starter = ((this.starter + 1) % this.players.length) as Seat
       this.abandonedBy = null
     } finally {
       this.starting = false
@@ -114,19 +120,20 @@ export class Room {
   }
 
   act(connection: string, action: Action): Reply {
-    const seat = this.seatOf(connection)
-    if (seat === null) return no('You are not in this room.')
+    const player = this.find(connection)
+    if (!player) return no('You are not in this room.')
     if (!this.game) return no('The game has not started.')
-    const reply = this.game.act(seat, action)
+    if (player.seat === null) return no('You are watching this game. You can play in the next one.')
+    const reply = this.game.act(player.seat, action)
     this.broadcast()
     return reply
   }
 
   /** Back to the lobby after a finished game. */
   toLobby(connection: string): Reply {
-    if (this.seatOf(connection) === null) return no('You are not in this room.')
+    if (!this.find(connection)) return no('You are not in this room.')
     if (this.game && !this.game.over) return no('The game is still running.')
-    this.game = null
+    this.endGame()
     this.broadcast()
     return OK
   }
@@ -134,37 +141,49 @@ export class Room {
   dispose(reason: string) {
     if (this.timer) clearTimeout(this.timer)
     for (const p of this.players) {
-      if (p?.dropTimer) clearTimeout(p.dropTimer)
-      if (p?.connection) this.hooks.close(p.connection, reason)
+      if (p.dropTimer) clearTimeout(p.dropTimer)
+      if (p.connection) this.hooks.close(p.connection, reason)
     }
-    this.players = [null, null]
+    this.players = []
   }
 
-  private seatOf(connection: string): Seat | null {
-    const seat = this.players.findIndex((p) => p?.connection === connection)
-    return seat < 0 ? null : (seat as Seat)
+  private find(connection: string): Player | undefined {
+    return this.players.find((p) => p.connection === connection)
   }
 
-  private remove(seat: Seat) {
-    const player = this.players[seat]
-    if (!player) return
+  private isHost(connection: string): boolean {
+    return this.players[0]?.connection === connection
+  }
+
+  private endGame() {
+    this.game = null
+    for (const p of this.players) Object.assign(p, { seat: null, watching: false })
+  }
+
+  private remove(player: Player) {
+    const place = this.players.indexOf(player)
+    if (place < 0) return
     if (player.dropTimer) clearTimeout(player.dropTimer)
-    this.players[seat] = null
-    if (this.game && !this.game.over) {
-      this.abandonedBy = player.name
-      this.game = null
+    this.players.splice(place, 1)
+    // Whoever was next keeps the first move, and the next in line becomes the host.
+    if (place < this.starter) this.starter = (this.starter - 1) as Seat
+    if (this.starter >= this.players.length) this.starter = 0
+    if (this.game && !this.game.over && player.seat !== null && this.game.standing.includes(player.seat)) {
+      this.game.leave(player.seat)
+      // A win counts only if someone was beaten, not when everyone else just left.
+      if (this.game.over && this.game.view(null).players.every((p) => !p.out || p.out.reason === 'left')) {
+        this.abandonedBy = player.name
+        this.endGame()
+      }
     }
-    // The remaining player becomes the host.
-    if (seat === 0 && this.players[1]) this.players = [this.players[1], null]
-    this.starter = 0
     this.broadcast()
   }
 
   private broadcast() {
     this.touched = Date.now()
     this.schedule()
-    this.players.forEach((p, seat) => {
-      if (p?.connection) this.hooks.send(p.connection, this.view(seat as Seat))
+    this.players.forEach((p, i) => {
+      if (p.connection) this.hooks.send(p.connection, this.view(p, i as Seat))
     })
   }
 
@@ -180,16 +199,19 @@ export class Room {
     }, Math.max(0, at - Date.now()) + 5)
   }
 
-  private view(seat: Seat): RoomView {
-    const [a, b] = this.players
+  private view(player: Player, place: Seat): RoomView {
+    const places = Array.from({ length: MAX_PLAYERS }, (_, i) => this.players[i])
+    const shown = player.seat !== null || player.watching ? this.game : null
     return {
       code: this.code,
-      you: seat,
-      names: [a?.name ?? null, b?.name ?? null],
-      connected: [!!a?.connection, !!b?.connection],
+      you: place,
+      names: places.map((p) => p?.name ?? null),
+      connected: places.map((p) => !!p?.connection),
       category: this.category,
       starter: this.starter,
-      game: this.game?.view(seat) ?? null,
+      game: shown?.view(player.seat ?? WATCHING) ?? null,
+      playing: player.seat,
+      away: this.players.flatMap((p) => (p.seat !== null && !p.connection ? [p.seat] : [])),
       abandonedBy: this.abandonedBy,
     }
   }

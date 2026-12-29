@@ -57,6 +57,11 @@ export function detail(e: Pick<ChainEntry, 'by' | 'year' | 'kind' | 'aka' | 'cor
   return [e.aka, e.by, e.kind && KIND[e.kind], e.year].filter(Boolean).join(' · ')
 }
 
+/** "Ada", "Ada and Bo" or "Ada, Bo and Cy". */
+export function listNames(names: string[]): string {
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
+}
+
 export function initial(name: string): string {
   return firstLetter(name) ?? '?'
 }

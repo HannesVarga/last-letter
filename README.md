@@ -1,6 +1,6 @@
 # Last Letter
 
-A word chain game for two. Name something from the category, and your answer has to start with the last letter of the one before:
+A word chain game for two to four players. Name something from the category, and your answer has to start with the last letter of the one before:
 
 > Andrea Pirl**o** → **O**mar Reki**k** → **K**ant**é** → **E**rling Haalan**d** → **D**avid Beckham
 
@@ -28,7 +28,7 @@ For development, `npm run dev` starts the server and a hot-reloading client on <
 
 | Command | What it does |
 |---|---|
-| `npm test` | Rules, data and real two-player socket tests |
+| `npm test` | Rules, data and real multiplayer socket tests |
 | `npm run typecheck` | TypeScript check |
 | `npm run data` | Rebuilds the answer database (see below) |
 
@@ -48,10 +48,11 @@ Settings are optional and listed in [.env.example](.env.example). The useful one
 
 - Capitals, accents, spaces and punctuation don't matter: `ngolo kante` becomes N'Golo Kanté. Digits don't count as letters, so CR7 ends on R.
 - One person is one answer. After Zlatan, Ibrahimović is taken. A title is also one answer in every language, and Home Alone blocks its numbered sequels.
-- Three wrong guesses in a turn start a 10-second timer. More guesses never reset it. It pauses only while the opponent reviews an answer.
-- If the database doesn't know an answer, the player backs it up with a fact and the opponent decides. One single-letter typo per player per game can be corrected the same way.
+- Three wrong guesses in a turn start a 10-second timer. More guesses never reset it. It pauses only while the others review an answer.
+- Giving up or running out of time knocks you out. The next player gets the same letter, and the last one standing wins.
+- If the database doesn't know an answer, the player backs it up with a fact and the opponent decides. With three or four players, at least half of the others have to accept. One single-letter typo per player per game can be corrected the same way.
 - Each player can skip one turn and swap one letter.
-- Music artists need 50,000 monthly listeners on Spotify. Artists outside our ranking go to the opponent, with a link to check.
+- Music artists need 50,000 monthly listeners on Spotify. Artists outside our ranking go to the other players, with a link to check.
 - If no answers are left on a letter, the game picks a new one. Online, a review that is ignored for a minute counts as accepted, so nobody can stall.
 
 ## How it works

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
-import type { Reply, Seat } from '../../../shared/engine.ts'
+import { MAX_PLAYERS, MIN_PLAYERS, type Reply, type Seat } from '../../../shared/engine.ts'
 import { cleanCode, CODE_LENGTH, type RoomView } from '../../../shared/protocol.ts'
 import { load, save } from '../lib/store.ts'
 import type { Online } from '../lib/useOnline.ts'
@@ -44,7 +44,7 @@ export function OnlineEntry({ online, invite, onBack }: { online: Online; invite
   const create = (
     <section className="panel entry">
       <h2>Create a room</h2>
-      <p>You get a code to send to a friend. You pick the category and play first.</p>
+      <p>You get a code to send to up to three friends. You pick the category and play first.</p>
       <button type="button" className="button primary big" disabled={!!busy} onClick={() => void go('create')}>{busy === 'create' ? 'Creating…' : 'Create room'}</button>
     </section>
   )
@@ -79,7 +79,8 @@ export function Lobby({ room, online, onLeave }: { room: RoomView; online: Onlin
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const host = room.you === 0
-  const full = room.names[0] !== null && room.names[1] !== null
+  const count = room.names.filter((n) => n !== null).length
+  const ready = count >= MIN_PLAYERS
   const Icon = CATEGORY_ICONS[room.category]
   const run = async (job: () => Promise<Reply>) => {
     setBusy(true)
@@ -90,7 +91,7 @@ export function Lobby({ room, online, onLeave }: { room: RoomView; online: Onlin
   return (
     <main className="setup">
       <button type="button" className="link" onClick={onLeave}><Back size={18} /> Leave room</button>
-      <h1>{full ? 'Ready when you are' : 'Waiting for a friend'}</h1>
+      <h1>{ready ? 'Ready when you are' : 'Waiting for friends'}</h1>
       {room.abandonedBy && <p className="banner warn" role="status">{room.abandonedBy} left, so that game doesn’t count.</p>}
       {online.lost && <p className="banner warn" role="status">Connection lost. Reconnecting…</p>}
       <section className="panel lobby-code">
@@ -102,10 +103,13 @@ export function Lobby({ room, online, onLeave }: { room: RoomView; online: Onlin
         </div>
       </section>
       <section className="lobby-seats" aria-live="polite">
-        {([0, 1] as Seat[]).map((seat) => (
-          <div key={seat} className={`panel lobby-seat ${room.names[seat] ? '' : 'empty'}`}>
-            <Avatar seat={seat} />
-            <span><strong>{room.names[seat] ?? 'Empty seat'}</strong><small>{room.names[seat] === null ? 'Send them the code' : !room.connected[seat] ? 'Reconnecting…' : `${seat === room.you ? 'You' : 'Connected'}${seat === 0 ? ' · Host' : ''}${full && seat === room.starter ? ' · Plays first' : ''}`}</small></span>
+        {room.names.map((name, i) => (
+          <div key={i} className={`panel lobby-seat ${name ? '' : 'empty'}`}>
+            <Avatar seat={i as Seat} />
+            <span>
+              <strong>{name ?? 'Free seat'}</strong>
+              <small>{name === null ? (i < MIN_PLAYERS ? 'Send them the code' : 'Optional') : !room.connected[i] ? 'Reconnecting…' : [i === room.you ? 'You' : 'Connected', i === 0 && 'Host', ready && i === room.starter && 'Plays first'].filter(Boolean).join(' · ')}</small>
+            </span>
           </div>
         ))}
       </section>
@@ -115,8 +119,9 @@ export function Lobby({ room, online, onLeave }: { room: RoomView; online: Onlin
           : <p className="picked"><Icon size={34} /><span><small>{room.names[0]} is picking the category</small><strong>{CATEGORY_INFO[room.category].label}</strong></span></p>}
         {error && <p className="field-error" role="alert">{error}</p>}
         {host
-          ? <button type="button" className="button primary big" disabled={!full || busy || online.lost} onClick={() => void run(online.start)}>{!full ? 'Waiting for your opponent' : busy ? 'Starting…' : 'Start game'}</button>
+          ? <button type="button" className="button primary big" disabled={!ready || busy || online.lost} onClick={() => void run(online.start)}>{!ready ? 'Waiting for someone to join' : busy ? 'Starting…' : `Start with ${count} players`}</button>
           : <p className="hint">The game starts when {room.names[0]} is ready.</p>}
+        {ready && count < MAX_PLAYERS && <p className="hint">{MAX_PLAYERS - count === 1 ? 'One more friend' : `Up to ${MAX_PLAYERS - count} more friends`} can still join with the same code.</p>}
       </section>
     </main>
   )

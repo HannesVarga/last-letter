@@ -67,14 +67,17 @@ async function pair(category = 'countries') {
 }
 
 describe('rooms', () => {
-  test('codes are eight characters, rooms hold two, only the host starts', async () => {
+  test('codes are eight characters, rooms hold four, only the host starts', async () => {
     const [a, b, c] = [new Client(), new Client(), new Client()]
     const made = await a.create('Ada')
     assert.ok(made.ok)
     assert.match(made.ticket.code, /^[A-HJKMNP-Z2-9]{8}$/)
     assert.equal((await a.start()).ok, false, 'needs an opponent')
     assert.ok((await b.join(made.ticket.code, 'Bo')).ok)
-    assert.deepEqual(await c.join(made.ticket.code, 'Cy'), { ok: false, error: 'That room already has two players.' })
+    for (const name of ['', 'Bo']) assert.ok((await new Client().join(made.ticket.code, name)).ok)
+    await a.until(() => a.room.names[3])
+    assert.deepEqual(a.room.names, ['Ada', 'Bo', 'Guest 3', 'Bo 2'])
+    assert.match((await c.join(made.ticket.code, 'Cy') as { error: string }).error, /full/)
     assert.equal((await c.join('ZZZZZZZZ', 'Cy')).ok, false)
     assert.equal((await b.start()).ok, false)
     assert.equal((await b.pick('songs')).ok, false)
@@ -145,6 +148,84 @@ describe('rooms', () => {
     const replies = await Promise.all(Array.from({ length: 60 }, () => b.act({ type: 'skip' })))
     assert.ok(replies.some((r) => !r.ok && r.error.startsWith('Slow down')))
     assert.ok((await fetch(`${url}/api/health`)).ok)
+  })
+})
+
+describe('bigger rooms', () => {
+  async function table(names: string[]) {
+    const players = names.map(() => new Client())
+    const made = await players[0].create(names[0])
+    assert.ok(made.ok)
+    for (let i = 1; i < names.length; i++) assert.ok((await players[i].join(made.ticket.code, names[i])).ok)
+    await players[0].pick('countries')
+    assert.deepEqual(await players[0].start(), { ok: true })
+    for (const p of players) await p.until(() => p.room?.game)
+    return { players, code: made.ticket.code }
+  }
+
+  test('four players: turns, votes, knockouts and the rematch', async () => {
+    const { players: [a, b, c, d] } = await table(['Ada', 'Bo', 'Cy', 'Di'])
+    assert.deepEqual([a, b, c, d].map((p) => p.room.playing), [0, 1, 2, 3])
+    await a.act({ type: 'submit', text: 'Sweden' })
+    await b.act({ type: 'submit', text: 'Nowhereland' })
+    await b.act({ type: 'propose', kind: 'niche', proof: 'Song' })
+    await c.act({ type: 'review', accept: true })
+    await d.until(() => d.room.game!.proposal?.voted.length === 1)
+    await d.act({ type: 'review', accept: true })
+    await a.until(() => a.room.game!.chain.length === 2)
+    assert.equal(a.room.game!.turn, 2)
+    await c.act({ type: 'give-up' })
+    await a.until(() => a.room.game!.players[2].out)
+    assert.equal(a.room.game!.turn, 3)
+    assert.equal((await c.act({ type: 'submit', text: 'Denmark' })).ok, false)
+    await d.act({ type: 'give-up' })
+    await a.act({ type: 'give-up' })
+    await c.until(() => c.room.game!.result)
+    assert.deepEqual(c.room.game!.result, { winner: 1, loser: 0, reason: 'gave-up' })
+    await c.lobby()
+    await a.until(() => !a.room.game)
+    assert.equal(a.room.starter, 1)
+    await a.start()
+    await b.until(() => b.room.game?.turn === 1)
+  })
+
+  test('when someone leaves, the others play on; the host seat moves along', async () => {
+    const { players: [a, b, c] } = await table(['Ada', 'Bo', 'Cy'])
+    await a.act({ type: 'submit', text: 'Sweden' })
+    a.socket.emit('leave')
+    await b.until(() => b.room.game!.players[0].out)
+    assert.equal(b.room.you, 0, 'Bo is the host now')
+    assert.equal(b.room.playing, 1, 'but keeps the seat in the game')
+    assert.equal((await b.act({ type: 'submit', text: 'Norway' })).ok, true)
+    await c.until(() => c.room.game!.turn === 2)
+    c.socket.disconnect()
+    await b.until(() => b.room.away.includes(2))
+    await b.until(() => b.room.abandonedBy === 'Cy')
+    assert.equal(b.room.game, null, 'nobody was beaten, so there is no winner')
+  })
+
+  test('a win counts when someone was beaten before the last one left', async () => {
+    const { players: [a, b, c] } = await table(['Ada', 'Bo', 'Cy'])
+    await b.act({ type: 'give-up' })
+    c.socket.emit('leave')
+    await a.until(() => a.room.game!.result)
+    assert.deepEqual(a.room.game!.result, { winner: 0, loser: 2, reason: 'left' })
+  })
+
+  test('someone who joins mid-game watches and plays in the next one', async () => {
+    const { players: [a, b], code } = await table(['Ada', 'Bo'])
+    const late = new Client()
+    assert.ok((await late.join(code, 'Cy')).ok)
+    await late.until(() => late.room?.game)
+    assert.equal(late.room.playing, null)
+    for (const action of [{ type: 'submit', text: 'Sweden' }, { type: 'give-up' }] as Action[]) assert.equal((await late.act(action)).ok, false)
+    await a.act({ type: 'give-up' })
+    await late.until(() => late.room.game!.result)
+    await b.lobby()
+    await a.until(() => !a.room.game)
+    await a.start()
+    await late.until(() => late.room.playing === 2)
+    assert.equal(late.room.game!.players.length, 3)
   })
 })
 

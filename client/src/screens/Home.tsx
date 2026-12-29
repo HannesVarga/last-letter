@@ -34,7 +34,7 @@ export function Home({ onOnline, onLocal, onHistory }: { onOnline: () => void; o
     <main className="home">
       <Sparkle className="h1" /><Sparkle className="h2" /><Sparkle className="h3" />
       <h1 className="hero"><span>Ready</span> <span>to</span> <span>play?</span></h1>
-      <p className="tagline">Two players, seven categories, one chain.</p>
+      <p className="tagline">Two to four players, seven categories, one chain.</p>
       <ChainDemo />
       <div className="modes">
         <button type="button" className="mode mode-online" onClick={onOnline}>

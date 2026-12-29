@@ -41,6 +41,47 @@ function Cat() {
   )
 }
 
+/** Player 3: an orange one-eyed monster with stubby horns and a crooked tooth. */
+function Monster() {
+  return (
+    <svg viewBox="0 0 96 96" aria-hidden="true">
+      <g stroke={INK} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M27 27C20 22 17 14 20 8c6 1 13 6 16 13M69 27c7-5 10-13 7-19-6 1-13 6-16 13" fill="#FAF7FF" />
+        <path d="M48 19c23 0 35 14 35 35v29c0 5-6 6-9 2l-3-4-6 6c-3 3-6 2-8-1l-3-4-6 6-6-6-3 4c-2 3-5 4-8 1l-6-6-3 4c-3 4-9 3-9-2V54c0-21 12-35 35-35Z" fill="#FFAC52" />
+        <circle cx="48" cy="44" r="15" fill="#FAF7FF" />
+        <path d="M33 66c9 7 21 7 30 0" fill="none" />
+        <path d="m40 69.500 1.500 6 5-4.500" fill="#FAF7FF" strokeWidth="3" />
+      </g>
+      <circle cx="50" cy="45" r="7.500" fill={INK} /><circle cx="52.500" cy="42" r="2.500" fill="#FAF7FF" />
+      <path d="M21 46c1-7 4-12 9-15" stroke="#FFD9AE" strokeWidth="4" strokeLinecap="round" fill="none" />
+      <circle cx="25" cy="62" r="3.500" fill="#E07F1F" /><circle cx="71" cy="62" r="3.500" fill="#E07F1F" /><circle cx="73" cy="53" r="2.500" fill="#E07F1F" />
+    </svg>
+  )
+}
+
+/** Player 4: a cheerful blue robot with a screen for a face. */
+function Robot() {
+  return (
+    <svg viewBox="0 0 96 96" aria-hidden="true">
+      <g stroke={INK} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M30 20 24 9M66 20l6-11" fill="none" />
+        <circle cx="23" cy="8" r="4.500" fill="#FF637D" /><circle cx="73" cy="8" r="4.500" fill="#FF637D" />
+        <path d="M14 42H9c-3 0-4 2-4 5v14c0 3 1 5 4 5h5M82 42h5c3 0 4 2 4 5v14c0 3-1 5-4 5h-5" fill="#3FA9DE" />
+        <rect x="13" y="20" width="70" height="66" rx="17" fill="#7FD6FF" />
+        <rect x="22" y="32" width="52" height="33" rx="11" fill={INK} />
+        <path d="M37 75h22" fill="none" />
+      </g>
+      <path d="M31 50c1-6 9-6 10 0M55 50c1-6 9-6 10 0" stroke="#99E649" strokeWidth="4.500" strokeLinecap="round" fill="none" />
+      <path d="M42 56c3 4 9 4 12 0" stroke="#99E649" strokeWidth="4" strokeLinecap="round" fill="none" />
+      <path d="M23 27c3-2 6-2.500 10-2.500" stroke="#D5F2FF" strokeWidth="4" strokeLinecap="round" fill="none" />
+      <circle cx="24" cy="75" r="3" fill="#3FA9DE" /><circle cx="72" cy="75" r="3" fill="#3FA9DE" />
+    </svg>
+  )
+}
+
+const FACES = [Alien, Cat, Monster, Robot]
+
 export function Avatar({ seat, className = '' }: { seat: Seat; className?: string }) {
-  return <span className={`avatar avatar-${seat} ${className}`}>{seat === 0 ? <Alien /> : <Cat />}</span>
+  const Face = FACES[seat]
+  return <span className={`avatar avatar-${seat} ${className}`}><Face /></span>
 }

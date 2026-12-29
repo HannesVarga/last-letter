@@ -28,6 +28,14 @@ test('a finished game is saved once, with who won and why', () => {
   assert.deepEqual([games[0].winner, games[0].loser, games[0].reason, games[0].answers], ['Ada', 'Bo', 'gave-up', 1])
 })
 
+test('bigger games list everyone who was beaten, best first', () => {
+  const g = play(tinyBook('countries', [['Q1', 'Sweden', 1]]), { mode: 'local', names: ['Ada', 'Bo', 'Cy'], random: Math.random })
+  g.act({ type: 'give-up' }, 1)
+  g.act({ type: 'give-up' }, 0)
+  record(g.v)
+  assert.deepEqual([pastGames()[0].winner, pastGames()[0].beaten], ['Cy', ['Ada', 'Bo']])
+})
+
 test('unfinished games are not saved', () => {
   record({ ...finished(), result: null })
   assert.equal(pastGames().length, 0)

@@ -3,6 +3,8 @@ import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import { clearHistory, pastGames } from '../lib/history.ts'
 import { Dialog } from '../ui/Dialog.tsx'
 import { CATEGORY_ICONS } from '../ui/Icons.tsx'
+import { listNames } from '../ui/bits.tsx'
+import { WHY } from './GameOver.tsx'
 
 export function HistoryPopup({ onClose }: { onClose: () => void }) {
   const [games, setGames] = useState(() => pastGames())
@@ -17,12 +19,13 @@ export function HistoryPopup({ onClose }: { onClose: () => void }) {
             <ul className="past">
               {games.map((g) => {
                 const Icon = CATEGORY_ICONS[g.category]
+                const beaten = g.beaten ?? [g.loser]
                 return (
                   <li key={g.id}>
                     <Icon size={26} />
                     <div>
-                      <strong>{g.winner} beat {g.loser}</strong>
-                      <small>{g.loser} {g.reason === 'timeout' ? 'ran out of time' : 'gave up'} after {g.answers === 1 ? '1 answer' : `${g.answers} answers`}</small>
+                      <strong>{g.winner} beat {listNames(beaten)}</strong>
+                      <small>{g.loser} {WHY[g.reason]}{beaten.length > 1 ? ' last,' : ''} after {g.answers === 1 ? '1 answer' : `${g.answers} answers`}</small>
                     </div>
                     <small className="meta">{CATEGORY_INFO[g.category].label} · {g.mode === 'online' ? 'Online' : 'Same screen'}<br /><time dateTime={new Date(g.at).toISOString()}>{when.format(g.at)}</time></small>
                   </li>
@@ -41,13 +44,13 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
     <Dialog title="How to play" onClose={onClose} wide>
       <div className="rules">
         <h3>The chain</h3>
-        <p>Take turns naming something from the category. Every answer starts with the last letter of the one before: <b>Pirlo</b> → <b>Omar Rekik</b> → <b>Kanté</b>. Numbers don’t count, so <b>CR7</b> ends on R.</p>
+        <p>Two to four players take turns naming something from the category. Every answer starts with the last letter of the one before: <b>Pirlo</b> → <b>Omar Rekik</b> → <b>Kanté</b>. Numbers don’t count, so <b>CR7</b> ends on R.</p>
         <h3>Losing</h3>
-        <p>You lose if you give up or run out of time. Three wrong guesses in one turn start a 10-second timer, and more guesses won’t reset it.</p>
+        <p>You lose if you give up or run out of time. With three or four players you’re knocked out, the next player gets the same letter, and the last one standing wins. Three wrong guesses in one turn start a 10-second timer, and more guesses won’t reset it.</p>
         <h3>Lifelines, one of each per game</h3>
-        <p><b>Skip turn</b> hands the same letter to your opponent. <b>Random letter</b> gives you a new one and you keep your turn.</p>
+        <p><b>Skip turn</b> hands the same letter to the next player. <b>Random letter</b> gives you a new one and you keep your turn.</p>
         <h3>Prove it</h3>
-        <p>If we don’t know your answer, back it up with a fact and your opponent decides. The same goes for a typo: once per game, one wrong letter can be corrected if your opponent accepts.</p>
+        <p>If we don’t know your answer, back it up with a fact and your opponent decides. With more players, at least half of the others have to accept. The same goes for a typo: once per game, one wrong letter can be corrected this way.</p>
         <h3>Good to know</h3>
         <ul>
           <li>Nicknames work, but <b>Zlatan</b> and <b>Ibrahimović</b> are the same player.</li>

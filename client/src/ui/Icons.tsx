@@ -26,6 +26,7 @@ export const Clock = icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5
 export const Copy = icon(<><rect x="9" y="9" width="11" height="11" rx="2.500" /><path d="M5.500 15H5a1.500 1.500 0 0 1-1.500-1.500V5A1.500 1.500 0 0 1 5 3.500h8.500A1.500 1.500 0 0 1 15 5v.5" /></>)
 export const Check = icon(<path d="m5 12.500 4.500 4.500L19 7.500" />)
 export const Cross = icon(<path d="M6 6l12 12M18 6 6 18" />)
+export const Plus = icon(<path d="M12 5v14M5 12h14" />)
 export const Skip = icon(<path d="M5 6l8 6-8 6V6ZM18 6v12" />)
 export const Dice = icon(<><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8.800 8.800v.1M15.200 15.200v.1M12 12v.1M15.200 8.800v.1M8.800 15.200v.1" strokeWidth={2.800} /></>)
 export const Flag = icon(<path d="M5 21V4h13l-3 4.500L18 13H5" />)

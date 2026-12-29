@@ -9,20 +9,26 @@ export const RECONNECT_MS = 60_000
 
 export interface RoomView {
   code: string
+  /** Your place in the room. The first one is the host. */
   you: Seat
-  names: [string | null, string | null]
-  connected: [boolean, boolean]
+  /** One entry per place, null while it is free. */
+  names: (string | null)[]
+  connected: boolean[]
   category: Category
   /** Who makes the first move of the next game. */
   starter: Seat
   game: GameView | null
-  /** Set when a player left mid-game; such games are not recorded. */
+  /** Your seat in that game, or null if you joined later and are watching. */
+  playing: Seat | null
+  /** Seats in that game whose player has lost connection. */
+  away: Seat[]
+  /** Set when a game stopped because someone left; such games are not recorded. */
   abandonedBy: string | null
 }
 
 export interface Ticket {
   code: string
-  /** Proves ownership of a seat when reconnecting. Never shown to the opponent. */
+  /** Proves ownership of a seat when reconnecting. Never shown to the others. */
   token: string
 }
 

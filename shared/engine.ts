@@ -3,14 +3,18 @@ import { CATEGORY_INFO } from './categories.ts'
 import { firstLetter, isLatin, keyOf, lastLetter, sequelInfo, tidy } from './normalize.ts'
 import type { Category } from './pack.ts'
 
-export type Seat = 0 | 1
+export type Seat = 0 | 1 | 2 | 3
+export const MIN_PLAYERS = 2
+export const MAX_PLAYERS = 4
+/** Someone in the room who is not in this game. */
+export const WATCHING = 'watching'
 export type Mode = 'local' | 'online'
-export type LoseReason = 'gave-up' | 'timeout'
+export type LoseReason = 'gave-up' | 'timeout' | 'left'
 export type ProposalKind = 'spelling' | 'niche' | 'listeners'
 
 export const COUNTDOWN_MS = 10_000
 export const MISSES_BEFORE_TIMER = 3
-/** Online, an ignored review counts as accepted so nobody can stall the game. */
+/** Online, votes that never come count as accepted so nobody can stall the game. */
 export const REVIEW_MS = 60_000
 export const MAX_ANSWER_LENGTH = 100
 
@@ -26,7 +30,7 @@ export interface ChainEntry {
   country?: string
   player: Seat
   last: string
-  /** Accepted by the opponent rather than found in the database. */
+  /** Accepted by the other players rather than found in the database. */
   approved?: boolean
   /** What was typed, when a spelling correction was used. */
   corrected?: string
@@ -39,6 +43,8 @@ export interface PlayerState {
   skipUsed: boolean
   randomUsed: boolean
   correctionUsed: boolean
+  /** Set once the player is knocked out. First out of four finishes in place 4. */
+  out: { place: number; reason: LoseReason } | null
 }
 
 export interface ProofInput {
@@ -73,12 +79,15 @@ export interface Attempt {
 export interface Proposal extends ProofInput {
   by: Seat
   text: string
-  /** Warns the reviewer that the spelling is one slip from a known answer. */
+  /** Warns the reviewers that the spelling is one slip from a known answer. */
   suspicious: boolean
+  /** Who has voted so far; how they voted stays secret. */
+  voted: Seat[]
 }
 
 export interface Result {
   winner: Seat
+  /** The last player to be knocked out. */
   loser: Seat
   reason: LoseReason
 }
@@ -88,7 +97,8 @@ export interface GameView {
   id: string
   category: Category
   mode: Mode
-  players: [PlayerState, PlayerState]
+  /** Two to four, by seat. */
+  players: PlayerState[]
   turn: Seat
   letter: string | null
   chain: ChainEntry[]
@@ -122,7 +132,8 @@ export const SPOTIFY_ARTIST = /^(?:https?:\/\/)?open\.spotify\.com\/(?:intl-[a-z
 
 export interface GameOptions {
   mode: Mode
-  names: [string, string]
+  /** Two to four names, in playing order. */
+  names: string[]
   starter?: Seat
   now?: () => number
   random?: () => number
@@ -135,7 +146,7 @@ export class Game {
   readonly id: string
   private readonly now: () => number
   private readonly random: () => number
-  private readonly players: [PlayerState, PlayerState]
+  private readonly players: PlayerState[]
   private turn: Seat
   private letter: string | null = null
   private chain: ChainEntry[] = []
@@ -146,7 +157,8 @@ export class Game {
   private reviewEndsAt: number | null = null
   private attempt: Attempt | null = null
   private options: Match[] = []
-  private proposal: Proposal | null = null
+  private proposal: Omit<Proposal, 'voted'> | null = null
+  private readonly votes = new Map<Seat, boolean>()
   private notice: Notice | null = null
   private noticeCount = 0
   private result: Result | null = null
@@ -159,14 +171,19 @@ export class Game {
     this.mode = options.mode
     this.now = options.now ?? Date.now
     this.random = options.random ?? Math.random
+    if (options.names.length < MIN_PLAYERS || options.names.length > MAX_PLAYERS) throw new Error('A game needs two to four players.')
     this.turn = options.starter ?? 0
     this.id = `${this.now().toString(36)}-${Math.floor(this.random() * 1e9).toString(36)}`
-    const player = (name: string): PlayerState => ({ name, skipUsed: false, randomUsed: false, correctionUsed: false })
-    this.players = [player(options.names[0]), player(options.names[1])]
+    this.players = options.names.map((name) => ({ name, skipUsed: false, randomUsed: false, correctionUsed: false, out: null }))
   }
 
   get over(): boolean {
     return this.phase === 'over'
+  }
+
+  /** Seats that are still in the game, in playing order. */
+  get standing(): Seat[] {
+    return this.players.flatMap((p, seat) => (p.out ? [] : [seat as Seat]))
   }
 
   /** When the game next changes by itself, so the host can schedule a tick. */
@@ -182,7 +199,7 @@ export class Game {
       return true
     }
     if (this.phase !== 'over' && this.endsAt !== null && now >= this.endsAt) {
-      this.finish(this.turn, 'timeout')
+      this.knockOut(this.turn, 'timeout')
       return true
     }
     return false
@@ -191,14 +208,19 @@ export class Game {
   act(seat: Seat, action: Action): Reply {
     this.tick()
     if (this.phase === 'over') return no('The game is over.')
+    if (!this.players[seat] || this.players[seat].out) return no('You are not in this game any more.')
     if (action.type === 'give-up') {
-      this.finish(seat, 'gave-up')
+      this.knockOut(seat, 'gave-up')
       return OK
     }
     if (action.type === 'review') {
       if (this.phase !== 'review' || !this.proposal) return no('There is nothing to review.')
-      if (seat === this.proposal.by) return no('Only your opponent can review your answer.')
-      this.resolveReview(action.accept)
+      if (seat === this.proposal.by) return no('Only the others can review your answer.')
+      if (this.votes.has(seat)) return no('You already voted.')
+      this.votes.set(seat, action.accept === true)
+      // Around one device the others decide together, so one tap settles it.
+      if (this.mode === 'local') this.resolveReview(action.accept)
+      else this.countVotes()
       return OK
     }
     if (seat !== this.turn) return no('It is not your turn.')
@@ -213,7 +235,14 @@ export class Game {
     }
   }
 
-  view(seat: Seat | null): GameView {
+  /** Takes a player who left the room out of the game. */
+  leave(seat: Seat) {
+    this.tick()
+    if (!this.over && !this.players[seat].out) this.knockOut(seat, 'left')
+  }
+
+  /** What one player may see; null is a device that everyone shares. */
+  view(seat: Seat | typeof WATCHING | null): GameView {
     const now = this.now()
     const running = this.endsAt !== null ? Math.max(0, this.endsAt - now) : null
     const mine = seat === null || seat === this.turn
@@ -231,7 +260,7 @@ export class Game {
       reviewLeft: this.phase === 'review' && this.reviewEndsAt !== null ? Math.max(0, this.reviewEndsAt - now) : null,
       attempt: mine ? this.attempt : null,
       options: mine && this.phase === 'choose' ? this.options.map(toOption) : [],
-      proposal: this.proposal,
+      proposal: this.proposal && { ...this.proposal, voted: [...this.votes.keys()] },
       notice: this.notice,
       result: this.result,
     }
@@ -239,6 +268,11 @@ export class Game {
 
   private say(tone: Notice['tone'], text: string) {
     this.notice = { n: ++this.noticeCount, tone, text }
+  }
+
+  /** The other players still in the game, as the text calls them. */
+  private get judges(): { who: string; have: string } {
+    return this.standing.length > 2 ? { who: 'the others', have: 'have' } : { who: 'your opponent', have: 'has' }
   }
 
   private submit(raw: string): Reply {
@@ -284,7 +318,7 @@ export class Game {
       const { answer } = free[0]
       if (this.book.category === 'artists' && (answer.meta.ml ?? 0) < MIN_LISTENERS) {
         this.attempt = { text: free[0].text, artist: { name: answer.name, url: `https://open.spotify.com/artist/${answer.meta.sp}` } }
-        this.say('info', `${answer.name} isn’t in our listener ranking, so your opponent has to confirm 50,000+ monthly listeners`)
+        this.say('info', `${answer.name} isn’t in our listener ranking, so ${this.judges.who} ${this.judges.have} to confirm 50,000+ monthly listeners`)
         return OK
       }
       this.commit(free[0])
@@ -296,7 +330,7 @@ export class Game {
       return OK
     }
     if (this.attempt && keyOf(this.attempt.text) === key) {
-      this.say('info', `Still no match for “${text}”. You can prove it to your opponent`)
+      this.say('info', `Still no match for “${text}”. You can prove it to ${this.judges.who}`)
       return OK
     }
     this.attempt = { text }
@@ -348,7 +382,7 @@ export class Game {
     const proof = tidy(String(input.proof ?? '')).slice(0, MAX_ANSWER_LENGTH)
     if (keyOf(proof).length < 2) return no(`Fill in: ${CATEGORY_INFO[this.book.category].proof.label.toLowerCase()}.`)
     const kind: ProposalKind = attempt.artist ? 'listeners' : input.kind === 'spelling' ? 'spelling' : 'niche'
-    const proposal: Proposal = { by: this.turn, text: attempt.text, kind, proof, suspicious: false }
+    const proposal: Omit<Proposal, 'voted'> = { by: this.turn, text: attempt.text, kind, proof, suspicious: false }
 
     if (kind === 'spelling') {
       const problem = this.correctionProblem(attempt.text)
@@ -374,6 +408,7 @@ export class Game {
     }
 
     this.proposal = proposal
+    this.votes.clear()
     this.phase = 'review'
     if (this.endsAt !== null) {
       this.pausedLeft = Math.max(0, this.endsAt - this.now())
@@ -393,6 +428,16 @@ export class Game {
     return usable ? null : 'We can’t find one clear match for that spelling. Try typing it again.'
   }
 
+  /** Settles a review as soon as the missing votes cannot change it. */
+  private countVotes() {
+    if (!this.proposal) return
+    const voters = this.standing.filter((seat) => seat !== this.proposal!.by)
+    const accepted = voters.filter((seat) => this.votes.get(seat) === true).length
+    const declined = voters.filter((seat) => this.votes.get(seat) === false).length
+    if (accepted * 2 >= voters.length) this.resolveReview(true)
+    else if (declined * 2 > voters.length) this.resolveReview(false)
+  }
+
   private resolveReview(accept: boolean) {
     const { proposal, attempt } = this
     if (!proposal || !attempt) return
@@ -403,7 +448,8 @@ export class Game {
       if (this.pausedLeft !== null) this.endsAt = this.now() + this.pausedLeft
       this.pausedLeft = null
       this.attempt = null
-      this.say('bad', `${this.players[other(proposal.by)].name} declined “${proposal.text}”. Try another answer`)
+      const judges = this.standing.filter((seat) => seat !== proposal.by)
+      this.say('bad', `${judges.length > 1 ? 'The others' : this.players[judges[0]].name} declined “${proposal.text}”. Try another answer`)
       return
     }
     if (proposal.kind === 'spelling') {
@@ -478,7 +524,8 @@ export class Game {
   }
 
   private passTurn() {
-    this.turn = other(this.turn)
+    do this.turn = ((this.turn + 1) % this.players.length) as Seat
+    while (this.players[this.turn].out)
     this.phase = 'play'
     this.misses = 0
     this.endsAt = null
@@ -487,18 +534,34 @@ export class Game {
     this.options = []
   }
 
-  private finish(loser: Seat, reason: LoseReason) {
-    this.phase = 'over'
-    this.endsAt = null
-    this.pausedLeft = null
-    this.reviewEndsAt = null
+  /** The last player standing wins. With two players, that ends the game at once. */
+  private knockOut(seat: Seat, reason: LoseReason) {
+    const player = this.players[seat]
+    player.out = { place: this.standing.length, reason }
+    const [winner, ...others] = this.standing
+    if (!others.length) {
+      this.phase = 'over'
+      this.endsAt = null
+      this.pausedLeft = null
+      this.reviewEndsAt = null
+      this.proposal = null
+      this.options = []
+      this.result = { winner, loser: seat, reason }
+      return
+    }
+    const what = `${player.name} ${reason === 'timeout' ? 'ran out of time' : reason === 'left' ? 'left' : 'gave up'} and is out`
+    if (seat !== this.turn) {
+      this.say('bad', what)
+      // One voter fewer can settle a review.
+      if (this.phase === 'review') this.countVotes()
+      return
+    }
     this.proposal = null
-    this.options = []
-    this.result = { winner: other(loser), loser, reason }
+    this.reviewEndsAt = null
+    this.passTurn()
+    this.say('bad', this.letter ? `${what}. ${this.players[this.turn].name}, the letter is still ${this.letter}` : what)
   }
 }
-
-export const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0)
 
 /** Numbered sequels share a family, so only one of them can be played. */
 function family(answer: Answer): string {

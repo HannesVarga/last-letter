@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
+import { MAX_PLAYERS, MIN_PLAYERS, type Seat } from '../../../shared/engine.ts'
 import type { Category } from '../../../shared/pack.ts'
 import { offlineState, saveAll, type OfflineState } from '../lib/packs.ts'
 import { load, save } from '../lib/store.ts'
 import { Avatar } from '../ui/Avatars.tsx'
 import { CategoryPicker } from '../ui/bits.tsx'
-import { Back, Check, Download } from '../ui/Icons.tsx'
+import { Back, Check, Download, Plus } from '../ui/Icons.tsx'
 import { NameField, nameOf, type NameValue } from '../ui/NameField.tsx'
 
 function OfflineNote() {
@@ -33,24 +34,38 @@ function OfflineNote() {
   )
 }
 
-export function LocalSetup({ onBack, onStart }: { onBack: () => void; onStart: (category: Category, names: [string, string]) => Promise<void> }) {
-  const [names, setNames] = useState<[NameValue, NameValue]>(() => load('local-names', [{ text: '', guest: false }, { text: '', guest: false }]))
+const NOBODY: NameValue = { text: '', guest: false }
+
+/** Two players called Ada become "Ada" and "Ada 2". */
+function distinct(names: string[]): string[] {
+  const taken = new Set<string>()
+  return names.map((name) => {
+    let shown = name
+    for (let n = 2; taken.has(shown); n++) shown = `${name.slice(0, 16)} ${n}`
+    taken.add(shown)
+    return shown
+  })
+}
+
+export function LocalSetup({ onBack, onStart }: { onBack: () => void; onStart: (category: Category, names: string[]) => Promise<void> }) {
+  const [names, setNames] = useState<NameValue[]>(() => load('local-names', [NOBODY, NOBODY]))
   const [category, setCategory] = useState<Category>(() => load('category', 'footballers'))
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const first = nameOf(names[0], 'Guest 1')
-  const second = nameOf(names[1], 'Guest 2')
+  const chosen = names.map((n, i) => nameOf(n, `Guest ${i + 1}`))
+  const change = (i: number, value: NameValue) => setNames((all) => all.map((n, at) => (at === i ? value : n)))
 
   const start = async () => {
     setChecked(true)
-    if (!first || !second) return
+    const ready = chosen.filter((n) => n !== null)
+    if (ready.length < names.length) return
     save('local-names', names)
     save('category', category)
     setBusy(true)
     setError(null)
     try {
-      await onStart(category, [first, first === second ? `${second.slice(0, 16)} 2` : second])
+      await onStart(category, distinct(ready))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start the game.')
       setBusy(false)
@@ -63,8 +78,18 @@ export function LocalSetup({ onBack, onStart }: { onBack: () => void; onStart: (
       <h1>Same screen</h1>
       <form className="panel setup-panel" onSubmit={(e) => { e.preventDefault(); void start() }}>
         <div className="setup-players">
-          <div className="setup-player"><Avatar seat={0} /><NameField id="p1" label="Player 1 (starts)" value={names[0]} error={checked && !first} onChange={(v) => setNames([v, names[1]])} /></div>
-          <div className="setup-player"><Avatar seat={1} /><NameField id="p2" label="Player 2" value={names[1]} error={checked && !second} onChange={(v) => setNames([names[0], v])} /></div>
+          {names.map((name, i) => (
+            <div key={i} className="setup-player">
+              <Avatar seat={i as Seat} />
+              <NameField
+                id={`p${i + 1}`} label={`Player ${i + 1}${i === 0 ? ' (starts)' : ''}`} value={name} error={checked && !chosen[i]} onChange={(v) => change(i, v)}
+                onRemove={i >= MIN_PLAYERS ? () => setNames((all) => all.filter((_, at) => at !== i)) : undefined}
+              />
+            </div>
+          ))}
+          {names.length < MAX_PLAYERS && (
+            <button type="button" className="add-player" onClick={() => { setChecked(false); setNames((all) => [...all, NOBODY]) }}><Plus size={22} /> Add player {names.length + 1}</button>
+          )}
         </div>
         <CategoryPicker value={category} onChange={setCategory} disabled={busy} />
         {error && <p className="field-error" role="alert">{error}</p>}

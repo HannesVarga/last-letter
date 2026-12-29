@@ -143,7 +143,7 @@ export function createApp(options: { reconnectMs?: number } = {}): HttpServer {
       const created = rooms.create()
       if (!created) return { ok: false, error: 'The server is full right now. Try again soon.' }
       socket.data.code = created.code
-      return { ok: true, ticket: created.seat(cleanName(name), socket.id)! }
+      return { ok: true, ticket: created.join(cleanName(name), socket.id)! }
     }))
 
     socket.on('join', (code, name, reply) => guard<JoinReply>(reply, joins, address, () => {
@@ -151,8 +151,8 @@ export function createApp(options: { reconnectMs?: number } = {}): HttpServer {
       if (!target || target.empty) return { ok: false, error: 'No room has that code. Check it with your friend.' }
       if (socket.data.code === target.code) return { ok: false, error: 'You are already in this room.' }
       leave()
-      const ticket = target.seat(cleanName(name), socket.id)
-      if (!ticket) return { ok: false, error: 'That room already has two players.' }
+      const ticket = target.join(cleanName(name), socket.id)
+      if (!ticket) return { ok: false, error: 'That room is full. Four players is the maximum.' }
       socket.data.code = target.code
       return { ok: true, ticket }
     }))
