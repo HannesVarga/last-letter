@@ -1,7 +1,7 @@
 import { KeyTable } from './keytable.ts'
 import type { Category, Meta, Pack, PackEntry } from './pack.ts'
 import { MISFITS } from './misfits.ts'
-import { firstLetter, fold, isLatin, keyOf, umlautKeyOf } from './normalize.ts'
+import { firstLetter, fold, isLatin, keyOf, tidy, umlautKeyOf } from './normalize.ts'
 
 export interface Answer {
   id: string
@@ -210,6 +210,12 @@ export class AnswerBook {
   /** Everything the typed text could mean, best known first. */
   lookup(text: string): Match[] {
     const all = this.matches(keyOf(text))
+    // Accents are optional, but whoever types them means them: Räka is a shrimp and Råka a rook.
+    if (/[^\x20-\x7e]/.test(text)) {
+      const typed = tidy(text).toLowerCase()
+      const exact = (m: Match) => Number(tidy(m.text).toLowerCase() === typed)
+      all.sort((a, b) => exact(b) - exact(a))
+    }
     if (this.category !== 'movies') return all
     // Official titles beat translations, so an obscure film whose French title
     // happens to be the same does not clutter the picker. Better-known titles

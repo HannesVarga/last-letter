@@ -69,6 +69,7 @@ describe('what people really type', () => {
 
   test('everyday animals in Swedish', () => {
     means('animals', { Räv: 'Red Fox', Groda: 'Frog', Bläckfisk: 'Octopus', Humla: 'Bumblebee' })
+    means('animals', { Räka: 'Shrimp', Råka: 'Rook' })
   })
 })
 
