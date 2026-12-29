@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { PROOF_MS, READ_MS, SPIN_MS, type GameOptions } from '../shared/engine.ts'
 import type { PackEntry } from '../shared/pack.ts'
-import { CHAOS, CLASSIC, cleanSettings, detoursFor, matchWon, MEDLEY, PRESETS, sameSettings, settingsSummary, type ChaosId, type Settings } from '../shared/settings.ts'
+import { CHAOS, CLASSIC, cleanSettings, detoursFor, matchWon, MEDLEY, PRESETS, ruleTitle, sameSettings, settingsSummary, type ChaosId, type Settings } from '../shared/settings.ts'
 import { play, realBook, tinyBook } from './helpers.ts'
 
 const names = ['Sweden', 'Norway', 'Yemen', 'Nepal', 'Laos', 'Spain', 'Niger', 'Romania', 'Angola', 'Austria', 'Albania', 'Armenia', 'Denmark', 'Kenya', 'Netherlands', 'Oman', 'Peru', 'Uruguay']
@@ -254,6 +254,7 @@ describe('chaos wheel', () => {
     g.say('Sweden')
     assert.deepEqual([g.v.turn, g.v.timer!.left], [0, 10_000])
     assert.match(g.v.notice!.text, /one more/)
+    assert.equal(g.v.given, 1)
     g.say('Norway')
     assert.equal(g.v.turn, 1)
   })
@@ -272,6 +273,23 @@ describe('chaos wheel', () => {
     g.say('Madrid')
     assert.equal(g.v.phase, 'spin')
     assert.equal(g.v.current, 'countries')
+  })
+
+  test('an answer from the category before a detour is explained and costs nothing', () => {
+    const known = (category: 'countries' | 'capitals', list: string[]) => tinyBook(category, list.map((n, i): PackEntry => [`${category}${i}`, n, 200]))
+    const g = play(known('countries', names), { settings: { chaos: 1, wheel: ['detour'] }, detours: [known('capitals', ['Stockholm', 'Madrid', 'Doha', 'Asmara'])] })
+    g.wait(SPIN_MS + READ_MS)
+    for (let i = 0; i < 3; i++) g.say('Sweden')
+    assert.equal(g.v.notice!.text, 'Sweden is a country, but you need a capital city now')
+    assert.deepEqual([g.v.misses, g.v.timer!.penalty], [0, false])
+    g.say('Qwxz')
+    assert.equal(g.v.misses, 1)
+  })
+
+  test('the name of a rule says what matters most', () => {
+    assert.equal(ruleTitle({ id: 'detour', category: 'capitals' }), 'Detour: capital cities')
+    assert.equal(ruleTitle({ id: 'ban', letter: 'O' }), 'Forbidden letter: O')
+    assert.equal(ruleTitle({ id: 'rewind' }), 'Rewind')
   })
 
   test('a medley changes the category every round and comes back to the first one', () => {

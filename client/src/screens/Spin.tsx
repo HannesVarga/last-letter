@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { READ_MS, SPIN_MS } from '../../../shared/engine.ts'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import type { Category } from '../../../shared/pack.ts'
-import { CHAOS_INFO, detoursFor, isMedley, ruleText, type ChaosId } from '../../../shared/settings.ts'
+import { detoursFor, isMedley, ruleText, ruleTitle, type ChaosId } from '../../../shared/settings.ts'
 import type { Session } from '../lib/session.ts'
 import { sound } from '../lib/sound.ts'
 import { Dialog } from '../ui/Dialog.tsx'
@@ -47,6 +47,10 @@ export function SpinPopup({ session }: { session: Session }) {
   const mine = you === null || you === view.turn
   const player = view.players[view.turn].name
   const Icon = iconOf(drawn)
+  const Base = CATEGORY_ICONS[view.current]
+  // A detour ends when the wheel spins again, which is easy to miss.
+  const last = view.chain.at(-1)
+  const back = !!last?.category && last.category !== view.current
 
   useEffect(() => {
     const slice = 360 / slices.length
@@ -82,6 +86,7 @@ export function SpinPopup({ session }: { session: Session }) {
   return (
     <Dialog title={medley ? 'Next category' : 'Chaos wheel'}>
       <div className="spin">
+        {view.notice && view.notice.tone !== 'good' && <p className={`spin-news feedback ${view.notice.tone}`}>{view.notice.text}</p>}
         <svg viewBox="-104 -108 208 212" className="wheel" aria-hidden="true">
           <circle r="100" className="wheel-rim" />
           <g ref={disc}><Slices slices={slices} /></g>
@@ -91,7 +96,7 @@ export function SpinPopup({ session }: { session: Session }) {
         </svg>
         <div className="spin-result" aria-live="polite">
           {stopped
-            ? <><h3>{medley ? CATEGORY_INFO[rule.category!].label : CHAOS_INFO[rule.id].name}</h3><p>{medley ? `Name ${CATEGORY_INFO[rule.category!].one} this round.` : ruleText(rule)}</p></>
+            ? <><h3>{medley ? CATEGORY_INFO[rule.category!].label : ruleTitle(rule)}</h3><p>{medley ? `Name ${CATEGORY_INFO[rule.category!].one} this round.` : ruleText(rule)}</p>{!rule.category && <p className={`spin-category ${back ? 'switched' : ''}`}><Base size={18} /> {back ? 'Back to' : 'Still'} {CATEGORY_INFO[view.current].label.toLowerCase()}</p>}</>
             : <p className="hint">Round and round it goes…</p>}
         </div>
         {mine

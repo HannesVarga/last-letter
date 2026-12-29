@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import { LETTER_COST_MS, WATCHING, type Action, type GameView, type Seat } from '../../../shared/engine.ts'
-import { CHAOS, CHAOS_INFO, isMedley, ruleText } from '../../../shared/settings.ts'
+import { CHAOS, isMedley, ruleText, ruleTitle } from '../../../shared/settings.ts'
+import { isLatin } from '../../../shared/normalize.ts'
+import { lettersOf } from '../../../shared/answers.ts'
 import type { Session } from '../lib/session.ts'
 import { sound } from '../lib/sound.ts'
 import { Art } from '../ui/Art.tsx'
@@ -86,9 +88,31 @@ function RuleBanner({ view }: { view: GameView }) {
   return (
     <section className={`rule rule-${rule ? CHAOS.indexOf(rule.id) % 4 : 'none'} ${ticking ? 'ticking' : ''}`} aria-label="Special rule">
       <Icon size={30} />
-      <p><strong>{rule ? CHAOS_INFO[rule.id].name : 'Normal rules'}</strong><span>{rule ? ruleText(rule) : 'Until the wheel spins again.'}</span></p>
-      {untilSpin !== null && <small>{untilSpin === 1 ? 'Last turn before the wheel' : `Wheel in ${untilSpin} turns`}</small>}
+      <p><strong>{rule ? ruleTitle(rule) : view.phase === 'spin' ? 'Chaos wheel' : 'Normal rules'}</strong><span>{rule ? ruleText(rule) : view.phase === 'spin' ? 'The next rule is on its way.' : 'Until the wheel spins again.'}</span></p>
+      {untilSpin !== null && view.phase !== 'spin' && <small>{untilSpin === 1 ? 'Last turn before the wheel' : `Wheel in ${untilSpin} turns`}</small>}
     </section>
+  )
+}
+
+/** Everything the next answer has to be, in one sentence. */
+function Task({ view, who, dark, typed }: { view: GameView; who: string | null; dark: boolean; typed: string }) {
+  const { rule, letter, current } = view
+  const Icon = CATEGORY_ICONS[current]
+  const last = view.chain.at(-1)
+  const switched = !!last && (last.category ?? view.category) !== current
+  const typing = typed.trim() && isLatin(typed) ? lettersOf(typed).length : 0
+  return (
+    <p className="task">
+      <Icon size={20} />
+      <span>
+        {who ? `${who} needs ` : 'Name '}<b key={current} className={switched ? 'switched' : ''}>{CATEGORY_INFO[current].one}</b>
+        {view.phase !== 'spin' && (letter ? <> {rule?.id === 'rewind' ? 'ending' : 'starting'} with{'\u00a0'}{dark ? 'the hidden letter' : <b>{letter}</b>}</> : ', any letter')}
+        {rule?.id === 'long' && <>, with at least <b>{rule.length} letters</b></>}
+        {rule?.id === 'short' && <>, with at most <b>{rule.length} letters</b></>}
+        {rule?.id === 'ban' && <>, without the letter{'\u00a0'}<b>{rule.letter}</b></>}
+      </span>
+      {rule?.length && typing > 0 && <small className={(rule.id === 'long' ? typing >= rule.length : typing <= rule.length) ? 'enough' : ''}>{typing} {typing === 1 ? 'letter' : 'letters'}</small>}
+    </p>
   )
 }
 
@@ -148,7 +172,8 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
 
   const { backup } = view
   const doing = view.phase === 'prove' ? 'is writing a proof' : typing ? 'is typing…' : backup ? 'has to back it up' : 'is thinking'
-  const heading = alone ? (played ? 'Keep it going' : 'Go!') : !mine ? `${player.name} ${doing}` : backup ? (you === null ? `${player.name}, back it up` : 'Back it up') : you === null ? `${player.name}’s turn` : 'Your turn'
+  const turn = view.rule?.id === 'double' && !backup ? ` (${view.given + 1} of 2)` : ''
+  const heading = alone ? (played ? 'Keep it going' : 'Go!') : !mine ? `${player.name} ${doing}` : backup ? (you === null ? `${player.name}, back it up` : 'Back it up') : you === null ? `${player.name}’s turn${turn}` : `Your turn${turn}`
   // The clock against stalling shows up without warning, so say what it is.
   const idling = !!clock?.quiet && mine
   const me = you === null ? `${player.name}` : 'You'
@@ -209,15 +234,16 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
                 ? <><small>Lights out</small><strong>What was it again?</strong></>
                 : latest
                 ? <><small>Previous answer</small><strong><Linked text={latest.text} at={latest.at} /></strong>{detail(latest) && <small>{detail(latest)}</small>}</>
-                : <><small>First move</small><strong>Name {one}</strong><small>{view.letter || view.phase === 'spin' ? 'The first letter is drawn.' : 'Any letter goes.'}{view.rule && view.rule.id !== 'fog' ? '' : ' The last letter of your answer is up next.'}</small></>}
+                : <><small>First move</small><strong>{view.letter || view.phase === 'spin' ? 'The first letter is drawn' : 'Any letter goes'}</strong>{(!view.rule || view.rule.id === 'fog') && <small>The last letter of {mine && you !== null ? 'your' : 'the'} answer is up next.</small>}</>}
             </div>
           </div>
+          <Task view={view} who={mine ? null : player.name} dark={dark} typed={text} />
           <form className="answer-row" onSubmit={(e) => { e.preventDefault(); void submit() }}>
             <input
               ref={input} className="input" value={text} disabled={!canType} maxLength={100} enterKeyHint="go"
               autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false}
               aria-label={wanted ? `Name ${one} that ${where} with ${dark ? 'the hidden letter' : wanted}` : `Name ${one}`}
-              placeholder={mine ? (wanted ? `${where === 'ends' ? 'Ends' : 'Starts'} with ${wanted}…` : 'Type an answer…') : `Waiting for ${player.name}`}
+              placeholder={mine ? (dark ? 'From memory…' : wanted ? `${where === 'ends' ? 'Ends' : 'Starts'} with ${wanted}…` : 'Type an answer…') : `Waiting for ${player.name}`}
               onChange={(e) => { setText(e.target.value); setProblem(null); session.draft(e.target.value) }}
             />
             <button type="submit" className="button primary" disabled={!canType}>Play</button>

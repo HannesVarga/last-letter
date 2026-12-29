@@ -38,6 +38,14 @@ export const CHAOS_INFO: Record<ChaosId, { name: string; blurb: string }> = {
   dip: { name: 'Lucky dip', blurb: 'The next letter is a random one from the answer.' },
 }
 
+/** The name of a drawn mode, with the detail that matters most. */
+export function ruleTitle(rule: Rule): string {
+  const { name } = CHAOS_INFO[rule.id]
+  if (rule.id === 'detour') return `${name}: ${CATEGORY_INFO[rule.category!].label.toLowerCase()}`
+  if (rule.id === 'ban') return `${name}: ${rule.letter}`
+  return name
+}
+
 /** What a drawn mode means for the players, e.g. "No answer may contain the letter E." */
 export function ruleText(rule: Rule): string {
   switch (rule.id) {
@@ -45,7 +53,7 @@ export function ruleText(rule: Rule): string {
     case 'short': return `Answers can have ${rule.length} letters at most.`
     case 'rush': return `Only ${rule.seconds} seconds per answer.`
     case 'ban': return `No answer may contain the letter ${rule.letter}.`
-    case 'detour': return `The category is now ${CATEGORY_INFO[rule.category!].label.toLowerCase()}.`
+    case 'detour': return `Only ${CATEGORY_INFO[rule.category!].many} count until the wheel spins again.`
     default: return CHAOS_INFO[rule.id].blurb.replace(/ Needs three players\.$/, '')
   }
 }

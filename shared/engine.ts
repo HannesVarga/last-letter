@@ -169,6 +169,8 @@ export interface GameView {
   backup: { seat: Seat; reason: LoseReason } | null
   /** The chaos mode in force. */
   rule: Rule | null
+  /** Answers already given this turn, which only "Double trouble" asks more than one of. */
+  given: number
   /** Turns until the wheel spins again; null without a wheel, or while a bomb decides that. */
   untilSpin: number | null
   spin: { rule: Rule; wheel: ChaosId[]; left: number } | null
@@ -428,6 +430,7 @@ export class Game {
       phase: this.phase,
       timer: this.timer(now),
       rule: this.rule,
+      given: this.given,
       untilSpin: Number.isFinite(this.untilSpin) ? this.untilSpin : null,
       spin: this.phase === 'spin' && this.spinning ? { rule: this.spinning.rule, wheel: this.spinning.wheel, left: Math.max(0, this.spinning.endsAt - now) } : null,
       reviewLeft: this.phase === 'review' && this.reviewEndsAt !== null ? Math.max(0, this.reviewEndsAt - now) : null,
@@ -553,13 +556,20 @@ export class Game {
       this.say('info', `${text} has already been played`)
       return OK
     }
+    const mixedUp = this.otherCategory(text)
     if (this.attempt && keyOf(this.attempt.text) === key) {
-      this.say('info', this.settings.prove ? `Still no match for “${text}”. You can prove it to ${this.judges.who}` : `Still no match for “${text}”`)
+      if (mixedUp) this.say('warn', mixedUp)
+      else this.say('info', this.settings.prove ? `Still no match for “${text}”. You can prove it to ${this.judges.who}` : `Still no match for “${text}”`)
       return OK
     }
     const near = this.book.nearest(text, this.fits)
     if (near && typo === undefined && (this.book.category !== 'artists' || (near.answer.meta.ml ?? 0) >= MIN_LISTENERS)) return this.submit(near.text, text)
     this.attempt = { text }
+    // Forgetting that the category changed is not a wrong answer.
+    if (mixedUp) {
+      this.say('warn', mixedUp)
+      return OK
+    }
     this.misses++
     const limited = this.endsAt !== null && !this.quiet
     // A bomb, or a clock with less time than that, is threat enough.
@@ -576,6 +586,17 @@ export class Game {
       this.say('warn', `Answer not found among our ${many}`)
     }
     return OK
+  }
+
+  /** Around a detour: "Zlatan is a footballer, but you need a country now". */
+  private otherCategory(text: string): string | null {
+    if (this.chain.length === 0 && this.book === this.base) return null
+    for (const book of [this.base, ...this.detours]) {
+      if (book.category === this.book.category) continue
+      const [match] = book.lookup(text)
+      if (match && !book.isRare(match.answer)) return `${match.text} is ${CATEGORY_INFO[book.category].one}, but you need ${CATEGORY_INFO[this.book.category].one} now`
+    }
+    return null
   }
 
   /** Movies and series often share titles, so the player says which they meant. */

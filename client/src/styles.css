@@ -335,6 +335,14 @@ section.entry { grid-template-rows: auto 1fr auto; }
 .previous { min-width: 0; }
 .previous small { display: block; }
 .previous strong { display: block; font-size: clamp(1.25rem, 2.6vw, 1.7rem); line-height: 1.15; overflow-wrap: anywhere; letter-spacing: -0.01em; }
+.task { display: flex; align-items: center; gap: 8px; font-weight: 500; line-height: 1.35; }
+.task svg { flex: none; }
+.task span { min-width: 0; }
+.task b { font-weight: 900; }
+.task small { flex: none; margin-left: auto; padding: 2px 9px; border-radius: 99px; background: var(--orange); color: var(--ink); font-weight: 700; }
+.task small.enough { background: var(--lime); }
+.task b.switched, .spin-category.switched { padding: 1px 7px; border-radius: 8px; background: var(--orange); color: var(--ink); }
+.task b.switched { animation: drop 0.4s cubic-bezier(0.3, 1.7, 0.5, 1); display: inline-block; }
 .answer-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 .answer-row .input { min-height: 60px; font-size: 1.25rem; }
 .answer-row .button { min-width: 104px; font-size: 1.2rem; font-weight: 900; }
@@ -485,6 +493,7 @@ section.entry { grid-template-rows: auto 1fr auto; }
 .wheel-pick { animation: land 0.4s cubic-bezier(0.3, 1.8, 0.5, 1); }
 .wheel-pointer { fill: #ff637d; stroke: #13112d; stroke-width: 4; stroke-linejoin: round; }
 .spin-result { display: grid; align-content: center; gap: 4px; min-height: 104px; }
+.spin-category { display: inline-flex; align-items: center; gap: 6px; justify-self: center; font-weight: 700; }
 .spin-result h3 { font-size: 1.9rem; font-weight: 900; line-height: 1.1; letter-spacing: -0.03em; animation: drop 0.4s cubic-bezier(0.3, 1.7, 0.5, 1); }
 .rules .chaos-list { gap: 8px; padding: 0; list-style: none; }
 .chaos-list li { display: flex; gap: 10px; }
@@ -676,7 +685,7 @@ section.entry { grid-template-rows: auto 1fr auto; }
   .letter.any { font-size: 2.5rem; -webkit-text-stroke-width: 6px; }
   .previous strong { font-size: 1.15rem; }
   .hearts { right: -7px; padding: 1px 5px; border-width: 2px; font-size: 0.8rem; }
-  .answer-row, .feedback, .actions, .stakes { grid-column: 1 / -1; }
+  .task, .answer-row, .feedback, .actions, .stakes { grid-column: 1 / -1; }
   .stakes { font-size: 0.93rem; }
   .bubble { width: 38px; height: 38px; margin-left: -19px; font-size: 1.2rem; }
   .reactions { justify-content: center; }
