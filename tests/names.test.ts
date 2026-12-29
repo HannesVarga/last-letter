@@ -78,4 +78,11 @@ test('every pack contains what extra.json adds', () => {
     const { entries } = JSON.parse(readFileSync(`data/packs/${category}.json`, 'utf8')) as { entries: PackEntry[] }
     assert.deepEqual(touchUp(category, structuredClone(entries)), entries, `${category}: run "node scripts/touch-up.ts"`)
   }
+
+  test('names that somebody changed on Wikidata as a joke are put right', () => {
+    for (const [category, name] of [['actors', 'Tim Curry'], ['footballers', 'Djalma Santos'], ['footballers', 'Marc Cucurella']] as const) {
+      assert.equal(realBook(category).lookup(name)[0]?.answer.name, name)
+    }
+    assert.equal(realBook('actors').lookup('Dj patata').length, 0)
+  })
 })

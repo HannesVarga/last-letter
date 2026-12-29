@@ -14,6 +14,8 @@ interface Extra {
   entries: Partial<Record<Category, PackEntry[]>>
   /** "Q212145 The World Is Not Enough": ["TWINE"]. The id decides, and the name is there to be read. */
   names: Partial<Record<Category, Record<string, string[]>>>
+  /** "Q52392 Dj patata": "Tim Curry". Somebody played a joke on Wikidata. Does nothing once the name there is put right. */
+  renames: Partial<Record<Category, Record<string, string>>>
 }
 
 export function touchUp(category: Category, entries: PackEntry[]): PackEntry[] {
@@ -23,6 +25,13 @@ export function touchUp(category: Category, entries: PackEntry[]): PackEntry[] {
     if (byId.has(e[0])) continue
     entries.push(e)
     byId.set(e[0], e)
+  }
+  for (const [who, name] of Object.entries(extra.renames[category] ?? {})) {
+    const [id, ...joke] = who.split(' ')
+    const e = byId.get(id)
+    if (e?.[1] !== joke.join(' ')) continue
+    e[1] = name
+    if (e[3]) e[3] = e[3].filter((n) => keyOf(n) !== keyOf(name))
   }
   for (const [who, names] of Object.entries(extra.names[category] ?? {})) {
     const e = byId.get(who.split(' ')[0])

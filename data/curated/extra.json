@@ -255,5 +255,33 @@
       "Q25287 Gothenburg": ["Gbg","GBG"],
       "Q2256 Birmingham": ["Brum"]
     }
+  },
+  "renames": {
+    "footballers": {
+      "Q299693 Neymar Mbappé": "Djalma Santos",
+      "Q22082505 Marc Hagit Cucurella": "Marc Cucurella",
+      "Q310675 mi tía papadopoulus": "Kyriakos Papadopoulos",
+      "Q1042372 don panini": "Carlo Parola",
+      "Q2118086 Alfredito Olivas": "Alfredo Talavera",
+      "Q451818 Ilie Poenaru": "Andrei Prepeliță",
+      "Q17490 Miguel Gordillo": "Jean Marie Dongou",
+      "Q10557534 Kehriba nene": "Kahraba",
+      "Q946473 Umut burugudut bulut": "Umut Bulut",
+      "Q27990922 Ayumu Seko 67": "Ayumu Seko",
+      "Q22082660 Robert0 Arboleda": "Robert Arboleda",
+      "Q15130650 el petero martinez": "Roger Martínez",
+      "Q529244 julio tronco de león": "Julio César de León",
+      "Q936015 florin petre": "Ciprian Deac",
+      "Q133760 Sebastián romero": "Jordan Spence",
+      "Q23668384 Roman Bucaran": "Beder Caicedo",
+      "Q124377511 ayoub koujil koujil": "Miguel Román",
+      "Q28503415 el pampa Domínguez": "Alexis Domínguez",
+      "Q30056192 Maximiliano Evrard": "Myer Bevan"
+    },
+    "actors": {
+      "Q52392 Dj patata": "Tim Curry",
+      "Q228792 Isidora Acosta": "Dianna Agron",
+      "Q467343 Roma Dasgupta": "Suchitra Sen"
+    }
   }
 }

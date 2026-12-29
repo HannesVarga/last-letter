@@ -7,7 +7,7 @@ import type { Category } from './pack.ts'
 export const MISFITS: Partial<Record<Category, ReadonlySet<string>>> = {
   footballers: new Set([
     'Albert Camus', 'Niels Bohr', 'Sean Connery', 'Viktor Orbán', 'Elie Wiesel', 'Jason Statham', 'Javier Milei', 'Julio Iglesias', 'Ahmad ibn Billah', 'Joao Grimaldo',
-    'Gianni Infantino', 'Percy Liza', 'Boyko Borissov', 'Edvard Beneš', 'Charles Scott Sherrington', 'Veronica Guerin', 'Terry Crews', 'Jo Nesbø', 'O. J. Simpson',
+    'Gianni Infantino', 'Percy Liza', 'Boyko Borissov', 'Edvard Beneš', 'Charles Scott Sherrington', 'Veronica Guerin', 'Terry Crews', 'Jo Nesbø', 'O. J. Simpson', 'Maria Mitchell', 'Hrant Dink',
   ]),
   actors: new Set([
     'Donald Trump', 'William Shakespeare', 'Pablo Picasso', 'Rabindranath Tagore', 'Salvador Dalí', 'Pope Francis', 'Molière', 'Walt Disney', 'Gabriel García Márquez', 'Fidel Castro',
