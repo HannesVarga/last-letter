@@ -138,6 +138,12 @@ describe('daily challenge', () => {
     assert.ok(sum(scores('easy')) < sum(scores('medium')) && sum(scores('medium')) < sum(scores('hard')))
   })
 
+  test('playing alone, Turbo does not leave itself the hard letters', () => {
+    const animals = realBook('animals')
+    const total = (level: 'medium' | 'hard') => [1, 2, 3, 4, 5].reduce((sum, d) => sum + rivalScore(animals, FIRST_DAY + d, level), 0)
+    assert.ok(total('medium') < total('hard'))
+  })
+
   test('a computer against the clock does run out of time', () => {
     let now = 0
     const game = dailyGame(countries, FIRST_DAY, 'Rusty', () => now)

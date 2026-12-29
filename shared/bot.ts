@@ -87,7 +87,8 @@ export class Bot {
     const used = new Set(view.chain.map((e) => e.id))
     const options = book.known(this.skill.range).filter((a) => this.knows(a) && !used.has(a.id) && !this.refused.has(a.id) && playable(a, view.letter, special))
     if (!options.length) return null
-    if (this.random() < this.skill.cunning) {
+    // On a shared clock, the hard letter would be its own.
+    if (!view.settings.together && this.random() < this.skill.cunning) {
       const follow = countStarts(book)
       const ways = (a: Answer) => follow.get(lettersOf(a.name).at(-1)!) ?? 0
       return options.reduce((best, a) => (ways(a) < ways(best) ? a : best))
