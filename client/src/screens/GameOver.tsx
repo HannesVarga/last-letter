@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import type { LoseReason, Seat } from '../../../shared/engine.ts'
+import { matchWon } from '../../../shared/settings.ts'
 import type { Session } from '../lib/session.ts'
 import { Avatar } from '../ui/Avatars.tsx'
 import { Confetti } from '../ui/Confetti.tsx'
@@ -25,11 +26,15 @@ export interface OverProps {
 
 /** Games won since these players started, once there is more than one. */
 function Score({ session: { view, wins } }: { session: Session }) {
-  if (wins.reduce((a, b) => a + b, 0) < 2) return null
+  const { match } = view.settings
+  if (!match && wins.reduce((a, b) => a + b, 0) < 2) return null
   return (
+    <>
+    {match && <p className="hint">First to {match} wins</p>}
     <ul className="score" aria-label="Games won">
       {view.players.map((p, seat) => <li key={seat} className={`who-${faceOf(view, seat as Seat)}`}><span>{p.name}</span> <b>{wins[seat]}</b></li>)}
     </ul>
+    </>
   )
 }
 
@@ -45,6 +50,8 @@ function Verdict({ session, onAgain, rematch, onNewGame, onHistory, onHome, winn
     await onAgain?.()
     setBusy(false)
   }
+  const { match } = view.settings
+  const decided = matchWon(view.settings, session.wins)
   const { loser, reason, backed } = view.result!
   const [win, lose] = [view.players[winner].name, view.players[loser].name]
   const stuck = view.letter && reason !== 'left' && reason !== 'bomb' ? ` on the letter ${view.letter}` : ''
@@ -55,7 +62,7 @@ function Verdict({ session, onAgain, rematch, onNewGame, onHistory, onHome, winn
         {(you === null || you === winner) && <Confetti />}
         <Sparkle className="h1" /><Sparkle className="h2" /><Sparkle className="h3" />
         <div className="verdict-faces"><Avatar seat={faceOf(view, winner)} className="winner" />{beaten.map((p) => <Avatar key={p.seat} seat={faceOf(view, p.seat)} className="loser" />)}</div>
-        <h1>{you === null ? `${win} wins!` : you === winner ? 'You win!' : `${win} wins`}</h1>
+        <h1>{you === null ? `${win} wins${decided ? ' the match' : ''}!` : you === winner ? `You win${decided ? ' the match' : ''}!` : `${win} wins${decided ? ' the match' : ''}`}</h1>
         <p>{you === loser ? 'You' : lose} {WHY[reason]}{stuck}{backed && <>, and {you === winner ? 'you' : win} backed it up with <b>{backed}</b></>}.</p>
         <p className="hint">{CATEGORY_INFO[view.category].label} · {view.chain.length === 1 ? '1 answer' : `${view.chain.length} answers`} in the chain</p>
         {beaten.length > 1 && (
@@ -70,8 +77,8 @@ function Verdict({ session, onAgain, rematch, onNewGame, onHistory, onHome, winn
         <Highlights view={view} />
         {rematch && rematch.names.length > 0 && <p className="wants" role="status">{listNames(rematch.names)} {rematch.names.length > 1 ? 'want' : 'wants'} a rematch!</p>}
         <div className="row center">
-          {onAgain && <button type="button" className="button primary big" disabled={busy} onClick={() => void again()}>Play again</button>}
-          {rematch?.ask && <button type="button" className="button primary big" disabled={rematch.asked} onClick={() => void rematch.ask!()}>{rematch.asked ? 'Rematch requested' : 'Ask for a rematch'}</button>}
+          {onAgain && <button type="button" className="button primary big" disabled={busy} onClick={() => void again()}>{!match ? 'Play again' : decided ? 'New match' : 'Next game'}</button>}
+          {rematch?.ask && <button type="button" className="button primary big" disabled={rematch.asked} onClick={() => void rematch.ask!()}>{rematch.asked ? 'Rematch requested' : match && !decided ? 'Ready for the next game' : 'Ask for a rematch'}</button>}
           <button type="button" className={`button ${onAgain || rematch?.ask ? 'purple' : 'primary big'}`} onClick={onNewGame}>{view.mode === 'online' ? 'Back to the room' : 'Change setup'}</button>
           <button type="button" className="button quiet" onClick={onHistory}><Clock size={18} /> Game history</button>
           <button type="button" className="button quiet" onClick={onHome}>Main menu</button>

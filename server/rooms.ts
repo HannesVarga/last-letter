@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto'
 import type { AnswerBook } from '../shared/answers.ts'
 import { Game, MAX_PLAYERS, MIN_PLAYERS, WATCHING, type Action, type Reply, type Seat } from '../shared/engine.ts'
 import { CATEGORIES, isChoice, SURPRISE, type Category, type Choice } from '../shared/pack.ts'
-import { CLASSIC, cleanSettings, detoursFor, type Settings } from '../shared/settings.ts'
+import { CLASSIC, cleanSettings, detoursFor, matchWon, type Settings } from '../shared/settings.ts'
 import { CODE_ALPHABET, CODE_LENGTH, REACTION_MS, REACTIONS, RECONNECT_MS, type RoomView, type Ticket } from '../shared/protocol.ts'
 
 interface Player {
@@ -118,7 +118,10 @@ export class Room {
   setSettings(connection: string, settings: unknown): Reply {
     if (!this.isHost(connection)) return no('Only the host changes the settings.')
     if (this.game && !this.game.over) return no('The game has already started.')
+    const { match } = this.settings
     this.settings = cleanSettings(settings)
+    // Wins from before were not part of this match.
+    if (this.settings.match !== match) for (const p of this.players) p.wins = 0
     this.broadcast()
     return OK
   }
@@ -137,6 +140,7 @@ export class Room {
       if (this.players.length < MIN_PLAYERS) return no('Everyone else left.')
       this.players.forEach((p, i) => Object.assign(p, { seat: i, watching: false, rematch: false }))
       this.counted = false
+      if (matchWon(settings, this.players.map((p) => p.wins))) for (const p of this.players) p.wins = 0
       this.game = new Game(book, { mode: 'online', names: this.players.map((p) => p.name), starter: this.starter, settings, detours, first: this.hooks.first })
       this.starter = ((this.starter + 1) % this.players.length) as Seat
       this.abandonedBy = null

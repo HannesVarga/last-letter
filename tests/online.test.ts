@@ -291,6 +291,30 @@ describe('company', () => {
     assert.deepEqual(a.room.wins, [1, 1])
   })
 
+  test('a match ends at its number of wins, and the next game starts a new one', async () => {
+    const { a, b } = await pair()
+    const lose = async (who: Client, wins: number[]) => {
+      // Whose turn it is changes from game to game, so the other one may have to answer first.
+      if (a.room.game!.turn !== who.room.playing) await [a, b][a.room.game!.turn].act({ type: 'skip' })
+      await who.act({ type: 'give-up' })
+      await a.until(() => a.room.game!.result)
+      assert.deepEqual(a.room.wins, wins)
+    }
+    await lose(a, [0, 1])
+    await a.lobby()
+    await a.set({ match: 2 })
+    await a.until(() => a.room.settings.match === 2)
+    assert.deepEqual(a.room.wins, [0, 0], 'the game before does not count')
+    for (const wins of [[0, 1], [0, 2]]) {
+      await a.start()
+      await a.until(() => a.room.game && !a.room.game.result)
+      await lose(a, wins)
+    }
+    await a.start()
+    await a.until(() => !a.room.game!.result)
+    assert.deepEqual(a.room.wins, [0, 0])
+  })
+
   test('the others see that someone is typing, but not what', async () => {
     const { a, b } = await pair()
     a.socket.emit('draft', 'Swe')

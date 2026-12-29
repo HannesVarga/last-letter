@@ -84,6 +84,7 @@ These are the classic rules. Before a game, whoever sets it up (online, the host
 
 | Setting | Choices |
 | --- | --- |
+| Match | one game, or first to 2, 3 or 5 wins |
 | Time per answer | off, 10, 15, 20, 30, 45 or 60 seconds. The clock waits up to 30 seconds while you write a proof |
 | Clock | steady, or getting faster: a tenth less after every five answers, down to 5 seconds |
 | Lives | 1, 2, 3 or 5. Running out of time or giving up costs one |

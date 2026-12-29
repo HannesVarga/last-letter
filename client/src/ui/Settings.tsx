@@ -36,6 +36,8 @@ const helps = CHOICES.helps.map((value) => ({ value, text: value ? String(value)
 const chaos = CHOICES.chaos.map((value) => ({ value, text: ['Off', 'Every round', '2 rounds', '3 rounds'][value] }))
 const prove = [{ value: true, text: 'Vote' }, { value: false, text: 'Don’t count' }]
 
+const match = [{ value: 0, text: '1 game' }, ...CHOICES.match.map((value) => ({ value, text: `${value} wins` }))]
+
 const speedup = [{ value: false, text: 'Steady' }, { value: true, text: 'Getting faster' }]
 const trust = [{ value: true, text: 'Trust me' }, { value: false, text: 'Don’t count' }]
 
@@ -47,6 +49,8 @@ export function SettingsPanel({ value, onChange, solo = false }: { value: Settin
     const wheel = CHAOS.filter((c) => (c === id) !== value.wheel.includes(c))
     if (wheel.length) set({ wheel })
   }
+  // How many games it takes says nothing about the rules, so it goes with every preset.
+  const game = { ...value, match: undefined }
   const mix = detoursFor(value)
   const toggleMix = (id: Category) => {
     const next = CATEGORIES.filter((c) => (c === id) !== mix.includes(c))
@@ -57,11 +61,12 @@ export function SettingsPanel({ value, onChange, solo = false }: { value: Settin
       <fieldset className="presets">
         <legend>Game settings</legend>
         {PRESETS.filter((p) => !solo || !p.settings.together).map((p) => {
-          const on = sameSettings(p.settings, value)
-          return <label key={p.id} className={on ? 'on' : ''}><input type="radio" name={name} checked={on} onChange={() => onChange(p.settings)} /><strong>{p.name}</strong><small>{p.blurb}</small></label>
+          const on = sameSettings(p.settings, game)
+          return <label key={p.id} className={on ? 'on' : ''}><input type="radio" name={name} checked={on} onChange={() => onChange(p.settings.together ? p.settings : { ...p.settings, match: value.match })} /><strong>{p.name}</strong><small>{p.blurb}</small></label>
         })}
       </fieldset>
-      {!PRESETS.some((p) => sameSettings(p.settings, value)) && <SettingsTags value={value} />}
+      {!PRESETS.some((p) => sameSettings(p.settings, game)) && <SettingsTags value={value} />}
+      {!value.together && <Row label="Match" hint={value.match ? `First to win ${value.match} games` : 'Every game stands on its own'} value={value.match ?? 0} options={match} onChange={(n) => set({ match: n || undefined })} />}
       {isMedley(value) && (
         <details className="modes-list mix">
           <summary>Categories in the medley <b className="count">{mix.length}</b></summary>

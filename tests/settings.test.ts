@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { PROOF_MS, READ_MS, SPIN_MS, type GameOptions } from '../shared/engine.ts'
 import type { PackEntry } from '../shared/pack.ts'
-import { CHAOS, CLASSIC, cleanSettings, detoursFor, MEDLEY, PRESETS, sameSettings, settingsSummary, type ChaosId, type Settings } from '../shared/settings.ts'
+import { CHAOS, CLASSIC, cleanSettings, detoursFor, matchWon, MEDLEY, PRESETS, sameSettings, settingsSummary, type ChaosId, type Settings } from '../shared/settings.ts'
 import { play, realBook, tinyBook } from './helpers.ts'
 
 const names = ['Sweden', 'Norway', 'Yemen', 'Nepal', 'Laos', 'Spain', 'Niger', 'Romania', 'Angola', 'Austria', 'Albania', 'Armenia', 'Denmark', 'Kenya', 'Netherlands', 'Oman', 'Peru', 'Uruguay']
@@ -286,6 +286,16 @@ describe('chaos wheel', () => {
       while (g.v.phase !== 'spin') g.act({ type: 'give-up' })
     }
     assert.deepEqual(seen, ['capitals', 'countries', 'capitals', 'countries'])
+  })
+
+  test('a match needs a fair number of wins, and is over once someone has them', () => {
+    assert.equal(cleanSettings({ match: 3 }).match, 3)
+    for (const match of [0, 1, 4, -2, '3', null]) assert.ok(!('match' in cleanSettings({ match })), String(match))
+    assert.ok(!('match' in cleanSettings({ together: true, match: 3 })), 'nobody wins when teaming up')
+    assert.equal(matchWon({ ...CLASSIC, match: 2 }, [1, 1]), false)
+    assert.equal(matchWon({ ...CLASSIC, match: 2 }, [1, 2]), true)
+    assert.equal(matchWon(CLASSIC, [9, 0]), false)
+    assert.equal(settingsSummary(cleanSettings({ match: 3 }))[0], 'First to 3 wins')
   })
 
   test('the players choose what is in a medley', () => {

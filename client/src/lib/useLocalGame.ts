@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bot, BOTS, type BotMove } from '../../../shared/bot.ts'
 import { Game, type Action, type Level, type Reply, type Seat } from '../../../shared/engine.ts'
 import { SURPRISE, type Category, type Choice } from '../../../shared/pack.ts'
-import type { Settings } from '../../../shared/settings.ts'
+import { matchWon, type Settings } from '../../../shared/settings.ts'
 import { MAX_SEED, type Challenge } from '../../../shared/challenge.ts'
 import { dailyGame, seeded } from '../../../shared/daily.ts'
 import { getBook, getDetours, getSurprise } from './packs.ts'
@@ -85,7 +85,7 @@ export function useLocalGame() {
     const detours = await getDetours(book.category, settings)
     const names = level ? [setup.names[0], BOTS[level].name] : setup.names
     const seed = setup.challenge?.seed ?? Math.floor(Math.random() * MAX_SEED)
-    last.current = { setup, starter, category: book.category, wins: before?.setup === setup ? before.wins : names.map(() => 0), counted: false, seed }
+    last.current = { setup, starter, category: book.category, wins: before?.setup === setup && !matchWon(settings, before.wins) ? before.wins : names.map(() => 0), counted: false, seed }
     bot.current?.timers.forEach(clearTimeout)
     bot.current = level ? { player: new Bot(BOT_SEAT, level), doing: '', timers: [] } : null
     game.current = setup.daily ? dailyGame(book, setup.daily.day, names[0]) : new Game(book, { mode: names.length === 1 || level ? 'solo' : 'local', names, settings, detours, starter: starter as Seat, random: names.length === 1 ? seeded(seed) : undefined, bots: level ? [null, level] : undefined })

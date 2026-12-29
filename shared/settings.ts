@@ -69,6 +69,8 @@ export interface Settings {
   together: boolean
   /** The categories of a medley, if they are not the usual ones. The one that was picked always joins in. */
   mix?: Category[]
+  /** Games someone has to win to win the match. Without it, every game stands on its own. */
+  match?: number
 }
 
 export const CHOICES = {
@@ -76,6 +78,7 @@ export const CHOICES = {
   lives: [1, 2, 3, 5],
   helps: [0, 1, 2, 3],
   chaos: [0, 1, 2, 3],
+  match: [2, 3, 5],
 } as const
 
 /** The rules the game had before there were settings. */
@@ -106,11 +109,14 @@ export const PRESETS: readonly Preset[] = [
 
 export const sameSettings = (a: Settings, b: Settings) => JSON.stringify(cleanSettings(a)) === JSON.stringify(cleanSettings(b))
 
+/** Whether these wins have decided the match, so that the next game starts a new one. */
+export const matchWon = (s: Settings, wins: readonly number[]): boolean => !!s.match && wins.some((n) => n >= s.match!)
+
 /** Settings from storage or another player's browser, with anything odd replaced. */
 export function cleanSettings(raw: unknown): Settings {
   const given = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof Settings, unknown>>
   if (given.together === true) return { ...TOGETHER, wheel: [...CHAOS] }
-  const pick = (key: keyof typeof CHOICES) => ((CHOICES[key] as readonly unknown[]).includes(given[key]) ? (given[key] as number) : CLASSIC[key])
+  const pick = (key: Exclude<keyof typeof CHOICES, 'match'>) => ((CHOICES[key] as readonly unknown[]).includes(given[key]) ? (given[key] as number) : CLASSIC[key])
   const listed = Array.isArray(given.wheel) ? CHAOS.filter((id) => (given.wheel as unknown[]).includes(id)) : []
   const clean: Settings = {
     time: pick('time'), speedup: given.speedup === true && pick('time') > 0,
@@ -126,6 +132,7 @@ export function cleanSettings(raw: unknown): Settings {
     const usual = mix.length === MEDLEY.length && MEDLEY.every((c) => mix.includes(c))
     if (mix.length > 1 && !usual) clean.mix = mix
   }
+  if ((CHOICES.match as readonly unknown[]).includes(given.match)) clean.match = given.match as number
   return clean
 }
 
@@ -133,6 +140,7 @@ export function cleanSettings(raw: unknown): Settings {
 export function settingsSummary(s: Settings): string[] {
   if (s.together) return ['Team up', 'One shared clock', 'Every answer adds time']
   return [
+    !!s.match && `First to ${s.match} wins`,
     s.time ? `${s.time} seconds per answer${s.speedup ? ', getting faster' : ''}` : 'No time limit',
     s.lives > 1 && `${s.lives} lives`,
     s.helps !== CLASSIC.helps && (s.helps ? `${s.helps} skips and random letters` : 'No skips or random letters'),
