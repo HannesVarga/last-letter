@@ -1,7 +1,7 @@
 import { AnswerBook, chainWord, lettersOf, MIN_LISTENERS, type Answer, type Match, type Special } from './answers.ts'
 import { CATEGORY_INFO } from './categories.ts'
 import { isLatin, keyOf, sequelInfo, tidy } from './normalize.ts'
-import type { Category } from './pack.ts'
+import { NUMBERED, type Category } from './pack.ts'
 import { cleanSettings, LENGTHS, type ChaosId, type Rule, type Settings } from './settings.ts'
 
 export type Seat = 0 | 1 | 2 | 3
@@ -815,7 +815,7 @@ export class Game {
   }
 
   private blocked(answer: Answer): boolean {
-    return this.usedIds.has(answer.id) || (this.book.category === 'movies' && this.usedFamilies.has(family(answer)))
+    return this.usedIds.has(answer.id) || (NUMBERED.has(this.book.category) && this.usedFamilies.has(family(answer)))
   }
 
   private commit(match: Match, extra: Pick<ChainEntry, 'approved' | 'corrected'> = {}) {
@@ -831,7 +831,7 @@ export class Game {
     if (!entry.corrected) delete entry.corrected
     if (!extra.approved) {
       if (!extra.corrected) entry.ms = this.now() - this.startedAt
-      if (this.book.category !== 'countries' && this.book.category !== 'capitals') entry.fame = this.book.weigh(answer)
+      if (!EVERYTHING_FAMILIAR.has(this.book.category)) entry.fame = this.book.weigh(answer)
       if (this.book.isRare(answer)) entry.rare = true
     }
     if (keyOf(answer.name) !== keyOf(text)) entry.aka = answer.name
@@ -1128,6 +1128,9 @@ export function specialOf(rule: Rule | null): Special | undefined {
     default: return undefined
   }
 }
+
+/** Categories so small that no answer is worth calling the rarest. */
+const EVERYTHING_FAMILIAR: ReadonlySet<Category> = new Set<Category>(['countries', 'capitals'])
 
 /** Numbered sequels share a family, so only one of them can be played. */
 function family(answer: Answer): string {

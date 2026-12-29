@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import type { Category } from '../shared/pack.ts'
 import { play, realBook } from './helpers.ts'
+import { OBVIOUS } from './obvious.ts'
 
 /** Typed answer → accepted spelling, and the main name when it differs. */
 const expected: Partial<Record<Category, [string, string, string?][]>> = {
@@ -18,10 +19,14 @@ const expected: Partial<Record<Category, [string, string, string?][]>> = {
   ],
   countries: [['Sverige', 'Sverige', 'Sweden'], ['Ivory Coast', 'Ivory Coast'], ['Holland', 'Holland', 'Netherlands'], ['Taiwan', 'Taiwan'], ['Çad', 'Çad', 'Chad']],
   capitals: [['Amsterdam', 'Amsterdam'], ['Köpenhamn', 'Köpenhamn', 'Copenhagen'], ['Yaren', 'Yaren'], ['La Paz', 'La Paz'], ['Kiev', 'Kiev', 'Kyiv'], ['Rom', 'Rom', 'Rome']],
+  games: [['GTA V', 'GTA V', 'Grand Theft Auto V'], ['Pokemon Go', 'Pokémon Go'], ['Witcher 3', 'Witcher 3', 'The Witcher 3: Wild Hunt']],
+  brands: [['H&M', 'H&M'], ['Loreal', "L'Oréal"], ['North Face', 'North Face', 'The North Face']],
+  animals: [['giant panda', 'Giant Panda'], ['T-Rex', 'T. rex', 'Tyrannosaurus rex']],
+  cities: [['Göteborg', 'Göteborg', 'Gothenburg'], ['Sao Paulo', 'São Paulo'], ['München', 'München', 'Munich']],
   artists: [['Robyn', 'Robyn'], ['Beatles', 'Beatles', 'The Beatles'], ['Beyonce', 'Beyoncé'], ['Kent', 'Kent']],
 }
 
-const minimum: Record<Category, number> = { footballers: 100_000, actors: 60_000, movies: 150_000, countries: 195, capitals: 195, artists: 40_000 }
+const minimum: Record<Category, number> = { footballers: 100_000, actors: 60_000, movies: 150_000, countries: 195, capitals: 195, artists: 40_000, games: 10_000, brands: 8_000, animals: 5_000, cities: 5_000 }
 
 for (const [category, cases] of Object.entries(expected) as [Category, [string, string, string?][]][]) {
   describe(category, () => {
@@ -35,6 +40,7 @@ for (const [category, cases] of Object.entries(expected) as [Category, [string, 
         assert.equal(hit.answer.name, main, typed)
       }
     })
+    if (OBVIOUS[category]) test('knows what people think of first', () => assert.deepEqual(OBVIOUS[category]!.filter((t) => !book.lookup(t).length), []))
     if (category === 'footballers') {
       test('finds one clear correction', () => {
         for (const [typed, right] of [['Zltaan', 'Zlatan'], ['Ibrahimovc', 'Ibrahimović'], ['Beckhamm', 'Beckham'], ['Andrea Prlo', 'Andrea Pirlo']]) assert.equal(book.nearest(typed)?.text, right)

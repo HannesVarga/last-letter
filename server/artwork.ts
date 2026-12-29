@@ -39,7 +39,14 @@ const commons = (name: string): Artwork => ({
   link: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name.replace(/ /g, '_'))}`,
 })
 
-interface Item { image?: string; imdb?: string; article?: string }
+interface Item { image?: string; logo?: string; imdb?: string; article?: string }
+
+/** Old logos are listed too, usually with the years they were in use. */
+function currentLogo(claims: any[] = []): string | undefined {
+  const since = (c: any): string => c.qualifiers?.P580?.[0]?.datavalue?.value?.time ?? ''
+  const now = claims.filter((c) => c.rank !== 'deprecated' && !c.qualifiers?.P582).sort((a, b) => Number(b.rank === 'preferred') - Number(a.rank === 'preferred') || since(b).localeCompare(since(a)))
+  return (now[0] ?? claims[0])?.mainsnak?.datavalue?.value
+}
 
 async function wikidata(id: string): Promise<Item> {
   const data = await json(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${id}&props=claims|sitelinks&sitefilter=enwiki&format=json`)
@@ -48,7 +55,7 @@ async function wikidata(id: string): Promise<Item> {
     const list = entity?.claims?.[p] ?? []
     return (list.find((c: any) => c.rank === 'preferred') ?? list[0])?.mainsnak?.datavalue?.value
   }
-  return { image: claim('P18'), imdb: claim('P345'), article: entity?.sitelinks?.enwiki?.title }
+  return { image: claim('P18'), logo: currentLogo(entity?.claims?.P154), imdb: claim('P345'), article: entity?.sitelinks?.enwiki?.title }
 }
 
 /** The lead picture of the English Wikipedia article. */
@@ -104,11 +111,14 @@ async function find(category: Category, answer: Answer): Promise<{ art: Artwork;
   }
   const photo = async () => (item.image ? commons(item.image) : null)
   const article = () => wikipedia(item.article)
+  const logo = async () => (item.logo ? commons(item.logo) : null)
   if (category === 'movies') {
     return answer.meta.k === 's'
       ? firstOf(() => tmdb(item.imdb), () => tvmaze(item.imdb), article, photo)
       : firstOf(() => tmdb(item.imdb), article, photo)
   }
+  if (category === 'brands') return firstOf(logo, article, photo)
+  if (category === 'games') return firstOf(article, logo, photo)
   if (category === 'artists') return firstOf(photo, () => band(answer.name), article)
   return firstOf(photo, article)
 }

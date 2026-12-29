@@ -11,7 +11,7 @@ A word chain game for one to four players. Name something from the category, and
 
 There are no accounts and no rounds. A game ends when someone has no answer and someone else does. In Team up, you all play for the longest chain instead.
 
-**Categories:** footballers, actors, movies & series, countries, capital cities, music artists.
+**Categories:** footballers, actors, movies & series, music artists, video games, brands & companies, animals, countries, capital cities, cities.
 
 ## Run it
 
@@ -53,7 +53,7 @@ Settings are optional and listed in [.env.example](.env.example). The useful one
 
 - Capitals, accents, spaces and punctuation don't matter: `ngolo kante` becomes N'Golo Kanté. Digits don't count as letters, so CR7 ends on R.
 - One wrong letter in an answer of seven letters or more is forgiven when it is clear what was meant: `Critiano Ronaldo` counts. Shorter answers only get that for well-known names.
-- One person is one answer. After Zlatan, Ibrahimović is taken. A title is also one answer in every language, and Home Alone blocks its numbered sequels.
+- One person is one answer. After Zlatan, Ibrahimović is taken. A title is also one answer in every language, and Home Alone blocks its numbered sequels. Video games work the same way.
 - The first letter is drawn from those with plenty of well-known answers.
 - Giving up or running out of time knocks you out, and the next player gets the same letter. The last one standing wins, but has to back it up by answering that letter too. If nobody can, nobody is out.
 - When a letter beats everyone, or has no answers left, the game takes another letter from the last answer: after Germany, the Y could become an R.

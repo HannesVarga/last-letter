@@ -29,6 +29,8 @@ const idKey = (id: string) => `#${id}`
 
 /** Players at least this well known can be played by surname alone. */
 const SURNAME_FAME = 18
+/** Where a leading "The" can be left out. */
+const WITH_ARTICLE: ReadonlySet<Category> = new Set<Category>(['movies', 'artists', 'games', 'brands'])
 const PARTICLES = new Set(['van', 'von', 'de', 'der', 'den', 'del', 'della', 'di', 'da', 'dos', 'das', 'do', 'la', 'le', 'el', 'al', 'ter', 'ten', 'mac', 'mc', 'ben', 'bin', 'st', 'saint'])
 const SUFFIXES = new Set(['jr', 'junior', 'filho', 'neto', 'sr', 'senior', 'ii', 'iii', 'iv'])
 
@@ -59,6 +61,10 @@ const FAME: Record<Category, { familiar: number; rare: number }> = {
   countries: { familiar: 0, rare: 0 },
   capitals: { familiar: 0, rare: 0 },
   artists: { familiar: 3_300_000, rare: 700_000 },
+  games: { familiar: 15, rare: 8 },
+  brands: { familiar: 25, rare: 14 },
+  animals: { familiar: 40, rare: 25 },
+  cities: { familiar: 60, rare: 35 },
 }
 /** Short words are one letter away from something too easily, unless that something is famous. */
 const LONG_ENOUGH = 7
@@ -110,7 +116,7 @@ export class AnswerBook {
     this.byLetter = byLetter
     this.index = new KeyTable(pack.entries.length * 3)
     const surnames = this.category === 'footballers'
-    const articles = this.category === 'movies' || this.category === 'artists'
+    const articles = WITH_ARTICLE.has(this.category)
     for (let i = 0; i < this.size; i++) {
       const e = this.entry(i)
       const [id, name, fame, aliases] = e

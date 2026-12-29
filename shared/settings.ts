@@ -132,4 +132,8 @@ export const LENGTHS: Record<Category, { long: number; short: number }> = {
   countries: { long: 8, short: 6 },
   capitals: { long: 8, short: 6 },
   artists: { long: 11, short: 6 },
+  games: { long: 14, short: 8 },
+  brands: { long: 10, short: 6 },
+  animals: { long: 11, short: 6 },
+  cities: { long: 9, short: 6 },
 }

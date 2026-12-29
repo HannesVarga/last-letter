@@ -1,0 +1,41 @@
+import type { Category } from '../shared/pack.ts'
+
+/** Answers people think of first. A category that misses one of these is broken, whatever its size. */
+const lists: Partial<Record<Category, string>> = {
+  animals: `Aardvark, Albatross, Alligator, Alpaca, Anaconda, Ant, Anteater, Antelope, Armadillo, Baboon, Badger, Barracuda, Bat, Bear, Beaver, Bee, Beetle, Bison, Black Panther, Blackbird,
+    Blue Whale, Boa, Bobcat, Bull, Bumblebee, Butterfly, Buffalo, Camel, Canary, Capybara, Caribou, Cat, Caterpillar, Catfish, Centipede, Chameleon, Cheetah, Chicken, Chimpanzee, Chinchilla, Chipmunk,
+    Clownfish, Cobra, Cockroach, Cod, Coral, Cougar, Cow, Coyote, Crab, Crane, Cricket, Crocodile, Crow, Cuckoo, Deer, Dingo, Dodo, Dog, Dolphin, Donkey, Dove, Dragonfly, Duck, Eagle, Earthworm, Eel,
+    Elephant, Elk, Emu, Falcon, Ferret, Finch, Flamingo, Flea, Fly, Fox, Frog, Gazelle, Gecko, Gerbil, Giant Panda, Gibbon, Giraffe, Gnu, Goat, Goldfish, Goose, Gorilla, Grasshopper, Great White Shark,
+    Grizzly Bear, Guinea Pig, Gull, Hamster, Hare, Hawk, Hedgehog, Hen, Heron, Herring, Hippopotamus, Hippo, Hornet, Horse, Human, Hummingbird, Hyena, Ibex, Ibis, Iguana, Impala, Jackal, Jaguar, Jellyfish,
+    Kangaroo, Killer Whale, Kingfisher, Kitten, Kiwi, Koala, Komodo Dragon, Krill, Ladybug, Lamb, Lemming, Lemur, Leopard, Lion, Lizard, Llama, Lobster, Locust, Lynx, Macaw, Mackerel, Magpie, Mammoth,
+    Manatee, Mandrill, Meerkat, Mink, Mole, Mongoose, Monkey, Moose, Mosquito, Moth, Mouse, Mule, Narwhal, Newt, Nightingale, Ocelot, Octopus, Okapi, Opossum, Orangutan, Orca, Oryx, Ostrich, Otter, Owl,
+    Oyster, Panda, Panther, Parrot, Partridge, Peacock, Pelican, Penguin, Pheasant, Pig, Pigeon, Piranha, Platypus, Polar Bear, Porcupine, Praying Mantis, Puffin, Puma, Puppy, Python, Quail, Quokka, Rabbit,
+    Raccoon, Ram, Rat, Rattlesnake, Raven, Red Panda, Reindeer, Rhinoceros, Rhino, Rooster, Salamander, Salmon, Sardine, Scorpion, Seagull, Seahorse, Sea Lion, Seal, Shark, Sheep, Shrimp, Skunk, Sloth, Slug,
+    Snail, Snake, Sparrow, Sperm Whale, Spider, Sponge, Squid, Squirrel, Starfish, Stingray, Stork, Swallow, Swan, Swordfish, Tapir, Tarantula, Tasmanian Devil, Termite, Tick, Tiger, Toad, Tortoise, Toucan,
+    Triceratops, Trout, Tuna, Turkey, Turtle, Tyrannosaurus, Tyrannosaurus Rex, T-Rex, Velociraptor, Viper, Vole, Vulture, Wallaby, Walrus, Warthog, Wasp, Weasel, Whale, Wild Boar, Wildebeest, Wolf, Wolverine,
+    Wombat, Woodpecker, Worm, Yak, Zebra, Golden Retriever, Labrador, Poodle, German Shepherd, Dachshund, Chihuahua, Husky, Bulldog, Siamese Cat, Shetland Pony, Älg, Igelkott`,
+  brands: `Adidas, Nike, Puma, Reebok, Apple, Samsung, Sony, LG, Nokia, Microsoft, Google, Amazon, Facebook, Netflix, Spotify, IKEA, H&M, Zara, Gucci, Prada, Louis Vuitton, Chanel, Hermès, Rolex, Omega,
+    Coca-Cola, Pepsi, Fanta, Sprite, Red Bull, Monster Energy, Starbucks, McDonald's, Burger King, KFC, Subway, Pizza Hut, Domino's, Nestlé, KitKat, Snickers, Mars, Toblerone, Nutella, Ferrero, Haribo, Lego,
+    Mattel, Hasbro, Barbie, Disney, Pixar, Volvo, Saab, Scania, BMW, Audi, Mercedes-Benz, Volkswagen, Porsche, Ferrari, Lamborghini, Toyota, Honda, Nissan, Mazda, Subaru, Hyundai, Kia, Ford, Chevrolet, Tesla,
+    Jeep, Fiat, Renault, Peugeot, Citroën, Skoda, Seat, Opel, Jaguar, Land Rover, Rolls-Royce, Bentley, Ericsson, Electrolux, Bosch, Siemens, Philips, Panasonic, Canon, Nikon, Intel, AMD, Nvidia, IBM, Dell,
+    HP, Lenovo, Asus, Acer, Huawei, Xiaomi, Nintendo, PlayStation, Xbox, Visa, Mastercard, PayPal, Klarna, Uber, Airbnb, Lidl, Aldi, Tesco, Walmart, Carrefour, Shell, BP, Esso, Michelin, Pirelli, Goodyear,
+    Gillette, L'Oréal, Nivea, Dove, Colgate, Oral-B, Heineken, Carlsberg, Guinness, Absolut Vodka, Bacardi, Ryanair, Lufthansa, Emirates, SAS, Fjällräven, Levi's, Lacoste, Ralph Lauren, Tommy Hilfiger, The North Face,
+    North Face, Converse, Vans, Crocs, Ray-Ban, Swatch, Tinder, TikTok, YouTube, Instagram, WhatsApp, Snapchat, Twitter, Reddit, Oreo, Pringles, Doritos, Lay's, Heinz, Kellogg's, Ben & Jerry's, Häagen-Dazs, Lipton`,
+  games: `Minecraft, Fortnite, Roblox, Tetris, Pac-Man, Pong, Super Mario Bros, Mario Kart, Mario Kart 8, Zelda, The Legend of Zelda, Breath of the Wild, Pokémon, Pokémon Go, Donkey Kong, Sonic the Hedgehog, FIFA,
+    FIFA 23, EA Sports FC, NBA 2K, Rocket League, Call of Duty, Battlefield, Counter-Strike, CS:GO, Valorant, Overwatch, Apex Legends, PUBG, League of Legends, Dota 2, World of Warcraft, Warcraft, StarCraft,
+    Diablo, Hearthstone, Grand Theft Auto V, GTA V, GTA San Andreas, Red Dead Redemption, The Witcher, Witcher 3, Skyrim, Fallout, Cyberpunk 2077, Elden Ring, Dark Souls, Bloodborne, God of War, The Last of Us, Uncharted,
+    Assassin's Creed, Far Cry, Halo, Gears of War, Doom, Quake, Half-Life, Portal, Left 4 Dead, Team Fortress 2, Resident Evil, Silent Hill, Metal Gear Solid, Final Fantasy, Final Fantasy VII, Kingdom Hearts, Street Fighter,
+    Mortal Kombat, Tekken, Super Smash Bros, Animal Crossing, The Sims, SimCity, Civilization, Age of Empires, Cities: Skylines, RollerCoaster Tycoon, Stardew Valley, Terraria, Among Us, Fall Guys, Candy Crush, Angry Birds,
+    Clash of Clans, Clash Royale, Brawl Stars, Subway Surfers, Temple Run, Flappy Bird, Plants vs. Zombies, Hollow Knight, Cuphead, Celeste, Undertale, Limbo, Inside, Hades, Baldur's Gate 3, Genshin Impact, Crash Bandicoot,
+    Spyro the Dragon, Tomb Raider, Hitman, BioShock, Borderlands, Mass Effect, Dragon Age, Forza Horizon, Gran Turismo, Need for Speed, Guitar Hero, Just Dance, Wii Sports, Space Invaders, Snake, Kirby, Metroid, Splatoon`,
+  cities: `Stockholm, Göteborg, Gothenburg, Malmö, Uppsala, Lund, Umeå, Örebro, Linköping, Oslo, Bergen, Trondheim, Copenhagen, Aarhus, Helsinki, Tampere, London, Manchester, Liverpool, Birmingham, Leeds, Oxford, Cambridge, Brighton,
+    Edinburgh, Glasgow, Dublin, Cork, Belfast, Cardiff, Paris, Marseille, Lyon, Nice, Bordeaux, Toulouse, Cannes, Berlin, Munich, München, Hamburg, Cologne, Köln, Frankfurt, Dortmund, Stuttgart, Leipzig, Dresden, Vienna, Salzburg,
+    Zurich, Geneva, Basel, Bern, Amsterdam, Rotterdam, Eindhoven, Utrecht, Brussels, Antwerp, Bruges, Rome, Milan, Naples, Turin, Venice, Florence, Bologna, Verona, Palermo, Madrid, Barcelona, Seville, Valencia, Bilbao, Malaga,
+    Ibiza, Lisbon, Porto, Athens, Thessaloniki, Istanbul, Ankara, Antalya, Warsaw, Krakow, Gdansk, Prague, Budapest, Bucharest, Sofia, Belgrade, Zagreb, Dubrovnik, Split, Moscow, Saint Petersburg, Kyiv, Odesa, Lviv, Riga, Tallinn, Vilnius,
+    New York, New York City, Los Angeles, Chicago, Houston, Miami, Boston, San Francisco, Seattle, Las Vegas, Dallas, Austin, Denver, Philadelphia, Washington, Atlanta, Detroit, New Orleans, Orlando, San Diego, Toronto, Montreal, Vancouver,
+    Ottawa, Mexico City, Cancún, Havana, Rio de Janeiro, São Paulo, Buenos Aires, Lima, Bogotá, Medellín, Santiago, Caracas, Quito, Cairo, Alexandria, Marrakesh, Casablanca, Lagos, Nairobi, Cape Town, Johannesburg, Durban, Accra, Dakar,
+    Dubai, Abu Dhabi, Doha, Riyadh, Mecca, Tel Aviv, Jerusalem, Beirut, Baghdad, Tehran, Karachi, Lahore, Mumbai, Delhi, New Delhi, Kolkata, Bangalore, Chennai, Dhaka, Kathmandu, Bangkok, Phuket, Hanoi, Ho Chi Minh City, Singapore,
+    Kuala Lumpur, Jakarta, Manila, Hong Kong, Shanghai, Beijing, Shenzhen, Wuhan, Seoul, Busan, Tokyo, Osaka, Kyoto, Hiroshima, Nagasaki, Sapporo, Sydney, Melbourne, Brisbane, Perth, Adelaide, Auckland, Wellington, Christchurch, Reykjavik`,
+}
+
+export const OBVIOUS = Object.fromEntries(Object.entries(lists).map(([category, text]) => [category, text.split(',').map((t) => t.trim())])) as Partial<Record<Category, string[]>>
