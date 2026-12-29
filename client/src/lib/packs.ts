@@ -16,6 +16,7 @@ function manifest(): Promise<Manifest | null> {
     .then((res) => (res.ok ? (res.json() as Promise<Manifest>) : Promise.reject(new Error(String(res.status)))))
     .then((m) => {
       save('manifest', m)
+      void dropRemoved()
       return m
     })
     .catch(() => {
@@ -31,6 +32,13 @@ async function store(): Promise<Cache | null> {
   } catch {
     return null // Not available on plain http, except localhost.
   }
+}
+
+/** Frees the space of saved categories that are no longer part of the game. */
+async function dropRemoved() {
+  const cache = await store()
+  const kept = new Set<string>(CATEGORIES.map((c) => `/api/packs/${c}`))
+  for (const saved of (await cache?.keys()) ?? []) if (!kept.has(new URL(saved.url).pathname)) await cache!.delete(saved)
 }
 
 const unreachable = () => navigator.onLine

@@ -97,7 +97,6 @@ export interface Notice {
 export interface Option {
   id: string
   title: string
-  by?: string
   year?: string
   kind?: 'f' | 's'
   country?: string
@@ -561,9 +560,9 @@ export class Game {
     return OK
   }
 
-  /** Movies and songs often share titles, so the player says which they meant. */
+  /** Movies and series often share titles, so the player says which they meant. */
   private get picksOwnAnswer(): boolean {
-    return this.book.category === 'movies' || this.book.category === 'songs'
+    return this.book.category === 'movies'
   }
 
   /** The same word can be an answer in two categories, which matters after a detour. */
@@ -698,7 +697,7 @@ export class Game {
     }
     const known = proposal.kind === 'listeners' ? this.book.lookup(proposal.text).find((m) => !this.blocked(m.answer)) : undefined
     const text = known?.text ?? polish(proposal.text)
-    const answer = known?.answer ?? { id: `x:${keyOf(text)}`, name: text, fame: 0, meta: this.book.category === 'songs' ? { by: polish(proposal.proof) } : {} }
+    const answer = known?.answer ?? { id: `x:${keyOf(text)}`, name: text, fame: 0, meta: {} }
     this.commit({ answer, text, score: 0, official: true }, { approved: true })
   }
 
@@ -1090,8 +1089,8 @@ function family(answer: Answer): string {
 }
 
 function toOption({ answer, text }: Match): Option {
-  const { by, y, k, c } = answer.meta
-  return { id: answer.id, title: keyOf(text) === keyOf(answer.name) ? answer.name : `${text} (${answer.name})`, by, year: y, kind: k, country: c }
+  const { y, k, c } = answer.meta
+  return { id: answer.id, title: keyOf(text) === keyOf(answer.name) ? answer.name : `${text} (${answer.name})`, year: y, kind: k, country: c }
 }
 
 /** Gives an all-lower-case answer capital letters. */

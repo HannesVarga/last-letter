@@ -10,7 +10,6 @@ const CLOSE = ']'.charCodeAt(0)
 export class PackLines {
   readonly category: Category
   readonly built: string
-  readonly songs: string[]
   readonly entries: { readonly length: number; at(i: number): PackEntry }
 
   constructor(file: Buffer) {
@@ -31,9 +30,5 @@ export class PackLines {
       length: starts.length,
       at: (i) => JSON.parse(file.toString('utf8', bounds[i], bounds[i + 1]).replace(/,?\n$/, '')),
     }
-
-    // What follows is either the end or `],"songs":[` and one line per artist.
-    const rest = file.toString('utf8', at, next(at)) === '],"songs":[' ? file.toString('utf8', next(at)) : null
-    this.songs = rest ? JSON.parse(`[${rest.slice(0, rest.lastIndexOf('}'))}`) : []
   }
 }

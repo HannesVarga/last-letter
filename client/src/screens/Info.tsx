@@ -3,7 +3,7 @@ import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import { clearHistory, pastGames } from '../lib/history.ts'
 import { Dialog } from '../ui/Dialog.tsx'
 import { CHAOS, CHAOS_INFO } from '../../../shared/settings.ts'
-import { CATEGORY_ICONS, CHAOS_ICONS } from '../ui/Icons.tsx'
+import { CATEGORY_ICONS, CHAOS_ICONS, Clock } from '../ui/Icons.tsx'
 import { listNames } from '../ui/bits.tsx'
 import { WHY } from './GameOver.tsx'
 
@@ -19,7 +19,8 @@ export function HistoryPopup({ onClose }: { onClose: () => void }) {
           <>
             <ul className="past">
               {games.map((g) => {
-                const Icon = CATEGORY_ICONS[g.category]
+                // The category may have been removed since the game was played.
+                const Icon = CATEGORY_ICONS[g.category] ?? Clock
                 const beaten = g.beaten ?? [g.loser]
                 return (
                   <li key={g.id}>
@@ -28,7 +29,7 @@ export function HistoryPopup({ onClose }: { onClose: () => void }) {
                       <strong>{g.winner} beat {listNames(beaten)}</strong>
                       <small>{g.loser} {WHY[g.reason]}{beaten.length > 1 ? ' last,' : ''} after {g.answers === 1 ? '1 answer' : `${g.answers} answers`}</small>
                     </div>
-                    <small className="meta">{CATEGORY_INFO[g.category].label}{g.chaos && ' · Chaos'} · {{ online: 'Online', local: 'Same screen', solo: 'Solo' }[g.mode]}<br /><time dateTime={new Date(g.at).toISOString()}>{when.format(g.at)}</time></small>
+                    <small className="meta">{CATEGORY_INFO[g.category]?.label ?? 'Old category'}{g.chaos && ' · Chaos'} · {{ online: 'Online', local: 'Same screen', solo: 'Solo' }[g.mode]}<br /><time dateTime={new Date(g.at).toISOString()}>{when.format(g.at)}</time></small>
                   </li>
                 )
               })}
@@ -70,7 +71,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           <li>If nothing is left on a letter, the next one is another letter from the same answer.</li>
         </ul>
         <h3>Sources</h3>
-        <p className="hint">Answers come from <a href="https://www.wikidata.org" target="_blank" rel="noreferrer">Wikidata</a> and, for album tracks, <a href="https://musicbrainz.org" target="_blank" rel="noreferrer">MusicBrainz</a>. Listener counts come from <a href="https://kworb.net" target="_blank" rel="noreferrer">kworb.net</a>. Pictures come from Wikimedia, <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer">TVmaze</a>, Deezer, Apple Music and TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        <p className="hint">Answers come from <a href="https://www.wikidata.org" target="_blank" rel="noreferrer">Wikidata</a>. Listener counts come from <a href="https://kworb.net" target="_blank" rel="noreferrer">kworb.net</a>. Pictures come from Wikimedia, <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer">TVmaze</a>, Deezer and TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       </div>
     </Dialog>
   )

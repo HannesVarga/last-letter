@@ -1,11 +1,14 @@
 /** On-disk and over-the-wire shape of one category's answer database. */
 
-export const CATEGORIES = ['footballers', 'actors', 'movies', 'countries', 'capitals', 'songs', 'artists'] as const
+export const CATEGORIES = ['footballers', 'actors', 'movies', 'countries', 'capitals', 'artists'] as const
 export type Category = (typeof CATEGORIES)[number]
 
 /** What players pick: a category, or a surprise that is drawn for every game. */
 export type Choice = Category | 'surprise'
 export const SURPRISE = 'surprise' as const
+
+/** Older pages and saved settings may still name a category that is gone. */
+export const isChoice = (value: unknown): value is Choice => value === SURPRISE || CATEGORIES.includes(value as Category)
 
 export interface Meta {
   /** How many leading aliases are official titles (e.g. the original-language one). */
@@ -16,7 +19,7 @@ export interface Meta {
   k?: 'f' | 's'
   /** ISO country code: production country, or the country itself. */
   c?: string
-  /** Performer credit for songs; country name for capitals. */
+  /** Country name for capitals. */
   by?: string
   /** Numbered-sequel family key. */
   g?: string
@@ -34,6 +37,4 @@ export interface Pack {
   built: string
   /** A plain array, or anything that can produce entries one by one. */
   entries: { readonly length: number; at(i: number): PackEntry | undefined }
-  /** Songs only: album tracks in the compact form of songlist.ts. */
-  songs?: string[]
 }

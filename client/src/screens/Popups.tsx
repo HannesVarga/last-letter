@@ -10,16 +10,15 @@ import { Search, Shield } from '../ui/Icons.tsx'
 /** "Which Supernatural?" */
 export function ChoosePopup({ session }: { session: Session }) {
   const { view, act } = session
-  const songs = view.current === 'songs'
   return (
-    <Dialog title={songs ? 'Whose version?' : 'Which one?'} onClose={() => void act({ type: 'choose', id: null })} aside={<SmallRing session={session} />}>
-      <p>{songs ? 'Several artists have a song with that title.' : 'More than one title has that name.'}</p>
+    <Dialog title="Which one?" onClose={() => void act({ type: 'choose', id: null })} aside={<SmallRing session={session} />}>
+      <p>More than one title has that name.</p>
       <ul className="options">
         {view.options.map((o, i) => (
           <li key={o.id}>
             <button type="button" className="option" data-focus={i === 0 || undefined} onClick={() => void act({ type: 'choose', id: o.id })}>
               <Art category={view.current} id={o.id} name={o.title} size="thumb" />
-              <span><strong>{o.by ?? o.title}</strong><small>{[songs ? o.title : o.kind === 's' ? 'Series' : 'Film', o.year, o.country && regionName(o.country)].filter(Boolean).join(' · ')}</small></span>
+              <span><strong>{o.title}</strong><small>{[o.kind === 's' ? 'Series' : 'Film', o.year, o.country && regionName(o.country)].filter(Boolean).join(' · ')}</small></span>
             </button>
           </li>
         ))}

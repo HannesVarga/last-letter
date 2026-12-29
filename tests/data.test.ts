@@ -18,14 +18,10 @@ const expected: Partial<Record<Category, [string, string, string?][]>> = {
   ],
   countries: [['Sverige', 'Sverige', 'Sweden'], ['Ivory Coast', 'Ivory Coast'], ['Holland', 'Holland', 'Netherlands'], ['Taiwan', 'Taiwan'], ['Çad', 'Çad', 'Chad']],
   capitals: [['Amsterdam', 'Amsterdam'], ['Köpenhamn', 'Köpenhamn', 'Copenhagen'], ['Yaren', 'Yaren'], ['La Paz', 'La Paz'], ['Kiev', 'Kiev', 'Kyiv'], ['Rom', 'Rom', 'Rome']],
-  songs: [
-    ['Die with a smile', 'Die with a Smile'], ['bella ciao', 'Bella ciao'], ['Bohemian Rhapsody', 'Bohemian Rhapsody'], ['astrothunder', 'ASTROTHUNDER'], ['everything i am', 'Everything I Am'],
-    ['weird fishes', 'Weird Fishes', 'Weird Fishes/Arpeggi'],
-  ],
   artists: [['Robyn', 'Robyn'], ['Beatles', 'Beatles', 'The Beatles'], ['Beyonce', 'Beyoncé'], ['Kent', 'Kent']],
 }
 
-const minimum: Record<Category, number> = { footballers: 100_000, actors: 60_000, movies: 150_000, countries: 195, capitals: 195, songs: 600_000, artists: 40_000 }
+const minimum: Record<Category, number> = { footballers: 100_000, actors: 60_000, movies: 150_000, countries: 195, capitals: 195, artists: 40_000 }
 
 for (const [category, cases] of Object.entries(expected) as [Category, [string, string, string?][]][]) {
   describe(category, () => {
@@ -70,32 +66,6 @@ for (const [category, cases] of Object.entries(expected) as [Category, [string, 
           const [hit] = book.lookup(e)
           assert.equal(hit?.answer.meta.g, 'homealone', e)
         }
-      })
-    }
-    if (category === 'songs') {
-      test('credits the performers in order', () => {
-        assert.equal(book.lookup('Die with a smile')[0].answer.meta.by, 'Lady Gaga & Bruno Mars')
-        assert.match(book.lookup('Birds of a feather')[0].answer.meta.by!, /^Billie Eilish/)
-        assert.equal(book.lookup('Dancing Queen')[0].answer.meta.by, 'ABBA')
-      })
-      test('knows album tracks, not only singles', () => {
-        const albums: Record<string, string[]> = {
-          'Travis Scott': ['Astrothunder', 'R.I.P. Screw', '5% Tint', 'NC-17', 'Can’t Say', 'Houstonfornication', 'Coffee Bean', 'Antidote'],
-          'Kanye West': ['Everything I Am', 'Barry Bonds', 'The Glory', 'Champion', 'Devil in a New Dress', 'Ghost Town'],
-          'Frank Ocean': ['Nights', 'Self Control', 'Pyramids'],
-          'Radiohead': ['Paranoid Android', 'Let Down', 'Weird Fishes'],
-          'Kendrick Lamar': ['Swimming Pools', 'Money Trees'],
-          'Kent': ['Musik non stop', 'Mannen i den vita hatten'],
-        }
-        for (const [by, titles] of Object.entries(albums)) for (const t of titles) assert.ok(book.lookup(t).slice(0, 12).some((m) => m.answer.meta.by?.includes(by)), `${t} by ${by}`)
-      })
-      test('offers each artist once and hides little-known covers', () => {
-        const by = book.lookup('Stronger').map((m) => m.answer.meta.by)
-        assert.equal(new Set(by).size, by.length)
-        assert.ok(['Britney Spears', 'Kelly Clarkson', 'Kanye West'].every((a) => by.includes(a)))
-        assert.equal(book.lookup('ghost town')[0].answer.meta.by, 'Kanye West')
-        assert.equal(book.lookup('nights')[0].answer.meta.by, 'Frank Ocean')
-        assert.deepEqual(book.lookup('Bohemian Rhapsody').map((m) => m.answer.meta.by), ['Queen'])
       })
     }
   })

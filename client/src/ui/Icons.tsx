@@ -42,13 +42,12 @@ const Masks = icon(<><path d="M4 5c3 1.300 7 1.300 10 0v6.500a5 5 0 0 1-10 0V5Z"
 const Film = icon(<><path d="M4 9.500h16V19a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19V9.500ZM4 9.500 3.300 6.400 18.700 3l.7 3.100L4 9.500Z" /><path d="m8 5.500 2.500 2.700M13 4.400l2.500 2.700" /></>)
 const Pin = icon(<><path d="M12 21c4.500-4.700 7-8 7-11.200A7 7 0 0 0 5 9.800C5 13 7.500 16.300 12 21Z" /><circle cx="12" cy="9.800" r="2.300" /></>)
 const Landmark = icon(<path d="M4 9.500 12 4l8 5.500H4ZM6.500 10v7M10.200 10v7M13.800 10v7M17.500 10v7M4 20h16" />)
-const Note = icon(<><circle cx="7" cy="17.500" r="2.800" /><circle cx="17" cy="15.500" r="2.800" /><path d="M9.800 17.500V6.500l10-2v11" /></>)
 const Mic = icon(<><rect x="8.800" y="3" width="6.400" height="11" rx="3.200" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3M8.500 21h7" /></>)
 
 const Surprise = icon(<><path d="M4.500 11v9.500h15V11M3 7.500h18V11H3V7.500Z" /><path d="M9.800 14.800a2.300 2.300 0 1 1 3.300 1.200c-.7.300-1.100.600-1.100 1.200" transform="translate(0 -1)" /><path d="M12 7.500C10.500 3 5.500 3.500 6.800 6.200c.5 1 2.200 1.300 5.200 1.300 3 0 4.700-.3 5.200-1.300C18.500 3.500 13.500 3 12 7.500Z" /></>)
 
 export const CATEGORY_ICONS: Record<Category, ReturnType<typeof icon>> = {
-  footballers: Ball, actors: Masks, movies: Film, countries: Pin, capitals: Landmark, songs: Note, artists: Mic,
+  footballers: Ball, actors: Masks, movies: Film, countries: Pin, capitals: Landmark, artists: Mic,
 }
 export const CHOICE_ICONS: Record<Choice, ReturnType<typeof icon>> = { ...CATEGORY_ICONS, surprise: Surprise }
 

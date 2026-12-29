@@ -57,7 +57,7 @@ describe('the computer', () => {
   })
 
   test('takes the player’s word for an unknown answer', () => {
-    const game = new Game(book('songs'), { mode: 'solo', names: ['Ada', 'Turbo'], bots: [null, 'hard'], first: null })
+    const game = new Game(book('movies'), { mode: 'solo', names: ['Ada', 'Turbo'], bots: [null, 'hard'], first: null })
     game.act(0, { type: 'submit', text: 'My Own Garage Demo Qx' })
     assert.deepEqual(game.act(0, { type: 'propose', proof: '' }), { ok: true })
     const view = game.view(0)

@@ -139,7 +139,7 @@ describe('letters', () => {
   })
 
   test('the first letter is drawn, and has plenty of well-known answers', () => {
-    for (const category of ['countries', 'capitals', 'movies', 'songs', 'artists'] as const) {
+    for (const category of ['countries', 'capitals', 'movies', 'artists'] as const) {
       const book = realBook(category)
       const known = book.known(1_000).map((a) => lettersOf(a.name))
       for (const r of [0, 0.5, 0.999]) {
@@ -241,10 +241,9 @@ describe('after the game', () => {
     for (const { text } of missed.answers) assert.ok(text.startsWith('N') && text !== 'Norway', text)
   })
 
-  test('famous people from elsewhere and anthems are not suggested', () => {
-    const names = (c: 'footballers' | 'songs' | 'actors') => realBook(c).known(60).map((a) => a.name)
+  test('people who are famous for something else are not suggested', () => {
+    const names = (c: 'footballers' | 'actors') => realBook(c).known(60).map((a) => a.name)
     assert.ok(names('footballers').includes('Lionel Messi') && !names('footballers').includes('Niels Bohr'))
-    assert.ok(names('songs').includes('Bohemian Rhapsody') && !names('songs').includes('La Marseillaise'))
     assert.ok(!names('actors').includes('Fidel Castro'))
   })
 

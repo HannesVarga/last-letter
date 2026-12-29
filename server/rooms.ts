@@ -1,7 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import type { AnswerBook } from '../shared/answers.ts'
 import { Game, MAX_PLAYERS, MIN_PLAYERS, WATCHING, type Action, type Reply, type Seat } from '../shared/engine.ts'
-import { CATEGORIES, SURPRISE, type Category, type Choice } from '../shared/pack.ts'
+import { CATEGORIES, isChoice, SURPRISE, type Category, type Choice } from '../shared/pack.ts'
 import { CLASSIC, cleanSettings, DETOURS, type Settings } from '../shared/settings.ts'
 import { CODE_ALPHABET, CODE_LENGTH, REACTION_MS, REACTIONS, RECONNECT_MS, type RoomView, type Ticket } from '../shared/protocol.ts'
 
@@ -107,8 +107,8 @@ export class Room {
   setCategory(connection: string, category: unknown): Reply {
     if (!this.isHost(connection)) return no('Only the host picks the category.')
     if (this.game && !this.game.over) return no('The game has already started.')
-    if (category !== SURPRISE && !CATEGORIES.includes(category as Category)) return no('Unknown category.')
-    this.category = category as Choice
+    if (!isChoice(category)) return no('Unknown category.')
+    this.category = category
     // Load it now, so the game starts without a wait.
     if (this.category !== SURPRISE) void this.hooks.book(this.category).catch(() => {})
     this.broadcast()

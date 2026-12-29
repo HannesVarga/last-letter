@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { BOTS, LEVELS } from '../../../shared/bot.ts'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import { MAX_PLAYERS, MIN_PLAYERS, type Level, type Seat } from '../../../shared/engine.ts'
-import { SURPRISE, type Choice } from '../../../shared/pack.ts'
+import { isChoice, SURPRISE, type Choice } from '../../../shared/pack.ts'
 import { cleanSettings, type Settings } from '../../../shared/settings.ts'
 import { offlineState, saveAll, type OfflineState } from '../lib/packs.ts'
 import { load, save } from '../lib/store.ts'
@@ -58,7 +58,10 @@ export function LocalSetup({ solo, onBack, onStart }: { solo: boolean; onBack: (
   const [namesKey, settingsKey] = solo ? ['solo-name', 'solo-settings'] : ['local-names', 'settings']
   const [names, setNames] = useState<NameValue[]>(() => load(namesKey, solo ? [NOBODY] : [NOBODY, NOBODY]))
   const [level, setLevel] = useState<Level>(() => load('level', 'easy'))
-  const [category, setCategory] = useState<Choice>(() => load('category', 'footballers'))
+  const [category, setCategory] = useState<Choice>(() => {
+    const last = load<unknown>('category', null)
+    return isChoice(last) ? last : 'footballers'
+  })
   const [settings, setSettings] = useState<Settings>(() => cleanSettings(load(settingsKey, null)))
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)

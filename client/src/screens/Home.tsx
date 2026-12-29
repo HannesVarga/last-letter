@@ -6,7 +6,7 @@ import { Arrow, Clock, Globe, Monitor, Robot, Sparkle } from '../ui/Icons.tsx'
 const CHAINS = [
   ['Andrea Pirlo', 'Omar Rekik', 'Kanté', 'Erling Haaland'],
   ['Sweden', 'Norway', 'Yemen', 'Nepal'],
-  ['Dancing Queen', 'Nothing Else Matters', 'Stan', 'Nightcall'],
+  ['Robyn', 'Nirvana', 'Arctic Monkeys', 'Sade'],
 ]
 
 /** Shows the rule by playing it: each word hooks onto the one before. */
@@ -34,7 +34,7 @@ export function Home({ onOnline, onLocal, onSolo, onHistory }: { onOnline: () =>
     <main className="home">
       <Sparkle className="h1" /><Sparkle className="h2" /><Sparkle className="h3" />
       <h1 className="hero"><span>Ready</span> <span>to</span> <span>play?</span></h1>
-      <p className="tagline">One to four players, seven categories, one chain.</p>
+      <p className="tagline">One to four players, six categories, one chain.</p>
       <ChainDemo />
       <div className="modes">
         <button type="button" className="mode mode-online" onClick={onOnline}>

@@ -194,6 +194,8 @@ label, legend { font-weight: 800; }
 .categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 10px; }
 .categories legend { margin-bottom: 10px; }
 .category { display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 10px 14px; border: 3px solid var(--line); border-radius: 16px; background: var(--panel-2); cursor: pointer; transition: transform 0.14s ease-out; }
+/* "Surprise me" is not a category like the others, and six of those fill every row. */
+.category:last-child { grid-column: 1 / -1; }
 .category input, .choice input { position: absolute; opacity: 0; pointer-events: none; }
 .category strong, .category small { display: block; line-height: 1.25; }
 .category.on { background: var(--lime); color: var(--ink); box-shadow: 0 4px 0 var(--line); transform: translateY(-2px); }
@@ -518,6 +520,7 @@ section.entry { grid-template-rows: auto 1fr auto; }
   .setup-panel { padding: 16px; }
   .categories { grid-template-columns: 1fr 1fr; gap: 8px; }
   .category { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; }
+  .category:last-child { flex-direction: row; align-items: center; gap: 12px; }
   .choice.levels { grid-template-columns: 1fr; gap: 8px; }
   .levels label { padding: 8px 10px; }
   .settings { gap: 16px; padding: 12px; }

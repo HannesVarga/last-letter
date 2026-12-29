@@ -6,7 +6,7 @@ A word chain game for two to four players, or for one against the computer. Name
 
 Play online with a room code, pass one device back and forth, or take on a computer opponent at three levels. There are no accounts and no rounds. The game ends when someone has no answer and someone else does.
 
-**Categories:** footballers, actors, movies & series, countries, capital cities, songs, music artists.
+**Categories:** footballers, actors, movies & series, countries, capital cities, music artists.
 
 ## Run it
 
@@ -39,7 +39,7 @@ The repository has a `Dockerfile` that runs anywhere containers do, and a `rende
 Things to know:
 
 - **Run one instance.** Rooms live in the server's memory, so a second instance would not see them, and a restart ends running games.
-- **Give it 512 MB of memory.** With all seven categories loaded it uses about 250 MB. A tenth of a processor core is enough, because `npm run build` compresses and indexes the answers ahead of time.
+- **Give it 512 MB of memory.** With all six categories loaded it uses about 170 MB. A tenth of a processor core is enough, because `npm run build` compresses and indexes the answers ahead of time.
 - **Free hosting sleeps.** Render's free plan stops the server after 15 minutes without visitors, and the next visit takes about a minute. It can also restart at any time.
 
 Settings are optional and listed in [.env.example](.env.example). The useful one is `TMDB_TOKEN`, a free key that gives better movie posters. It stays on the server.
@@ -109,23 +109,20 @@ Finished games are stored in the browser for seven days and never sent anywhere.
 
 ## Answer database
 
-About 1.1 million answers, built by `npm run data` into `data/packs/`:
+About 460,000 answers, built by `npm run data` into `data/packs/`:
 
 | Source | Used for | Terms |
 |---|---|---|
 | [Wikidata](https://www.wikidata.org), queried through [QLever](https://qlever.dev) | Names, aliases, translations, years, credits | CC0 |
-| [MusicBrainz](https://musicbrainz.org), also through QLever | Album tracks by about 22,000 artists | CC0 |
 | [kworb.net](https://kworb.net/spotify/listeners.html) | Spotify monthly listeners for about 25,000 artists, down to roughly 500,000 listeners | Its FAQ invites reuse of the data |
 | [flag-icons](https://github.com/lipis/flag-icons) | Flags | MIT ([licence](client/public/flags/LICENSE.txt)) |
 
-Downloads are cached in `.cache/`. Add `-- --fresh` for new data, or name a category to rebuild only that one: `npm run data -- songs`. QLever allows a limited amount of query time per hour. The builder waits out short pauses. If it has to give up, run the same command again later and it continues where it stopped.
-
-Songs that MusicBrainz lists are left out when a lesser-known artist released them only once. The limits are in `scripts/build-data.ts`.
+Downloads are cached in `.cache/`. Add `-- --fresh` for new data, or name a category to rebuild only that one: `npm run data -- actors`. QLever allows a limited amount of query time per hour. The builder waits out short pauses. If it has to give up, run the same command again later and it continues where it stopped.
 
 To add a nickname or fix a country name, edit the files in `data/curated/` and rebuild. Names that are listed in a category but famous for something else are in [shared/misfits.ts](shared/misfits.ts). They still count, but the computer and the "could have said" suggestions skip them.
 
-Pictures are not stored. The server looks up an address the first time an answer is played and remembers it, trying Wikimedia Commons, TMDB, TVmaze, Deezer, Apple Music and Wikipedia depending on the category. If there is no picture, the game draws a card.
+Pictures are not stored. The server looks up an address the first time an answer is played and remembers it, trying Wikimedia Commons, TMDB, TVmaze, Deezer and Wikipedia depending on the category. If there is no picture, the game draws a card.
 
-**Before you run this commercially:** movie posters and cover art belong to their owners. Without a TMDB key, film posters come from Wikipedia, where they are used under fair use. Set `WIKIPEDIA_POSTERS=off` to leave them out. Deezer, Apple and TMDB have their own terms for commercial use.
+**Before you run this commercially:** movie posters and artist pictures belong to their owners. Without a TMDB key, film posters come from Wikipedia, where they are used under fair use. Set `WIKIPEDIA_POSTERS=off` to leave them out. Deezer and TMDB have their own terms for commercial use.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.

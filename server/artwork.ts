@@ -74,17 +74,6 @@ async function tvmaze(imdb: string | undefined): Promise<Artwork | null> {
   return show?.image?.medium ? { url: show.image.original ?? show.image.medium, credit: 'TVmaze', link: show.url } : null
 }
 
-async function cover(title: string, by: string): Promise<Artwork | null> {
-  const lead = by.split(/, | & /)[0]
-  const right = (artist: string) => keyOf(artist).includes(keyOf(lead)) || keyOf(lead).includes(keyOf(artist))
-  const deezer = await json(`https://api.deezer.com/search?limit=5&q=${encodeURIComponent(`artist:"${lead}" track:"${title}"`)}`)
-  const track = deezer?.data?.find((t: any) => right(t.artist?.name ?? ''))
-  if (track?.album?.cover_big) return { url: track.album.cover_big, credit: 'Deezer', link: track.link }
-  const itunes = await json(`https://itunes.apple.com/search?entity=song&limit=5&term=${encodeURIComponent(`${title} ${lead}`)}`)
-  const song = itunes?.results?.find((t: any) => right(t.artistName ?? ''))
-  return song?.artworkUrl100 ? { url: song.artworkUrl100.replace('100x100', '500x500'), credit: 'Apple Music', link: song.trackViewUrl } : null
-}
-
 async function band(name: string): Promise<Artwork | null> {
   const data = await json(`https://api.deezer.com/search/artist?limit=3&q=${encodeURIComponent(name)}`)
   const hit = data?.data?.find((a: any) => keyOf(a.name) === keyOf(name) && !/\/artist\/\//.test(a.picture_big))
@@ -106,7 +95,6 @@ async function firstOf(...sources: (() => Promise<Artwork | null>)[]): Promise<{
 }
 
 async function find(category: Category, answer: Answer): Promise<{ art: Artwork; failed: boolean }> {
-  if (category === 'songs') return firstOf(() => cover(answer.name, answer.meta.by ?? ''))
   if (!/^Q\d+$/.test(answer.id)) return category === 'artists' ? firstOf(() => band(answer.name)) : { art: NOTHING, failed: false }
   let item: Item
   try {

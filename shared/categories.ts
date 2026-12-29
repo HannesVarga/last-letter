@@ -37,11 +37,6 @@ export const CATEGORY_INFO: Record<Category, CategoryInfo> = {
     blurb: 'National capitals only',
     proof: { label: 'The country it is the capital of', placeholder: 'e.g. Sweden' },
   },
-  songs: {
-    id: 'songs', label: 'Songs', one: 'a song', many: 'songs',
-    blurb: 'The title sets the next letter',
-    proof: { label: 'Who performs it', placeholder: 'e.g. Robyn' },
-  },
   artists: {
     id: 'artists', label: 'Music artists', one: 'a music artist', many: 'artists',
     blurb: '50,000+ monthly Spotify listeners',

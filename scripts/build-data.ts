@@ -1,18 +1,16 @@
 /**
- * Builds data/packs/*.json from Wikidata and MusicBrainz (both CC0) and
- * kworb.net listener counts.
+ * Builds data/packs/*.json from Wikidata (CC0) and kworb.net listener
+ * counts.
  *
  *   npm run data              refresh everything (downloads are cached in .cache/)
  *   npm run data -- --fresh   ignore the download cache
- *   npm run data -- songs     rebuild one category
+ *   npm run data -- actors    rebuild one category
  */
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { CATEGORIES, type Category, type Meta, type PackEntry } from '../shared/pack.ts'
 import { oneEditAway } from '../shared/answers.ts'
 import { firstLetter, isLatin, keyOf, sequelInfo, tidy } from '../shared/normalize.ts'
-import { packSongs, type Song } from '../shared/songlist.ts'
-import { monthlyListeners, musicbrainzIds, sparql, tracks } from './sources.ts'
-import { songTitle } from './titles.ts'
+import { monthlyListeners, sparql } from './sources.ts'
 
 const args = process.argv.slice(2)
 if (args.includes('--fresh')) await rm('.cache/sources', { recursive: true, force: true })
@@ -23,10 +21,6 @@ const TITLE_LANGS = ['sv', 'de', 'fr', 'es', 'it', 'pt', 'da', 'nb', 'fi', 'nl',
 /** Lesser-known films only carry these translations, to keep the pack small. */
 const CORE_LANGS = ['sv', 'es', 'fr', 'de']
 const MORE_LANGS = TITLE_LANGS.filter((l) => !CORE_LANGS.includes(l))
-/** Placeholders used as performers: "group of humans", "various artists", "anonymous", "unknown". */
-const GENERIC = new Set(['Q16334295', 'Q3108914', 'Q4233718', 'Q24238356'])
-/** Filled in by the songs builder. */
-let albumSongs: Song[] = []
 const inLangs = (langs: string[]) => `FILTER(LANG(?l) IN (${langs.map((l) => `"${l}"`).join(',')}))`
 
 type Multi = Map<string, string[]>
@@ -246,70 +240,6 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     })
   },
 
-  async songs() {
-    const types = 'VALUES ?t { wd:Q7366 wd:Q134556 wd:Q105543609 wd:Q55850593 wd:Q207628 }'
-    const performed = `{ ${types} ?p wdt:P31 ?t ; wdt:P175 ?artist ; wikibase:sitelinks ?s FILTER(?s >= 1) }`
-    // Traditional songs such as "Bella ciao" have no performer; credit the composer.
-    const composed = `{ VALUES ?t { wd:Q7366 wd:Q134556 wd:Q105543609 wd:Q23691 wd:Q1322187 wd:Q332564 } ?p wdt:P31 ?t ; wikibase:sitelinks ?s FILTER(?s >= 5) FILTER NOT EXISTS { ?p wdt:P175 ?any } }`
-    const [d, c, creditRows, composerRows, year, about, corrections] = await Promise.all([
-      describe('songs', performed, ['sv', 'es', 'fr', 'de'], 1),
-      describe('songs-composed', composed, ['sv', 'es', 'fr', 'de', 'it'], 1),
-      creditNames('songs-credits', performed),
-      creditNames('songs-composers', `${composed} ?p wdt:P86 ?artist .`),
-      sparql('songs-year', `SELECT ?p (MIN(YEAR(?d)) AS ?y) WHERE { ${performed} ?p wdt:P577 ?d } GROUP BY ?p`),
-      sparql('songs-about', `SELECT DISTINCT ?p ?l WHERE { ${performed} ?p schema:description ?l FILTER(LANG(?l)="en") }`),
-      artistNames(),
-    ])
-    const credits = new Map<string, Map<string, string>>()
-    for (const [id, artist, name] of [...creditRows, ...composerRows]) {
-      if (GENERIC.has(artist)) continue
-      if (!credits.has(id)) credits.set(id, new Map())
-      credits.get(id)!.set(artist, corrections.get(artist) ?? name)
-    }
-    const years = single(year)
-    const blurb = single(about)
-    const best = new Map<string, PackEntry>()
-    /** The song itself, or null when the artist only covered it. */
-    const known = new Map<string, PackEntry | null>()
-    const all = [...[...d.fame].map(([id, f]) => ({ id, f, d })), ...[...c.fame].map(([id, f]) => ({ id, f, d: c }))]
-    for (const { id, f: fame, d: src } of all.sort((x, y) => y.f - x.f)) {
-      const other = src.other.get(id) ?? []
-      const name = src.label.get(id) ?? other.find(usable)
-      if (!usable(name)) continue
-      // Wikidata lists cover versions too, in no particular order. Its
-      // description names the original performers in order: "2024 single by
-      // Lady Gaga and Bruno Mars".
-      const text = keyOf(blurb.get(id) ?? '')
-      const at = (n: string) => text.indexOf(keyOf(n))
-      const everyone = [...new Set(credits.get(id)?.values() ?? [])]
-      const named = everyone.filter((n) => at(n) >= 0).sort((x, y) => at(x) - at(y))
-      const by = (named.length ? named : everyone.sort((x, y) => x.localeCompare(y)).slice(0, 3)).slice(0, 5)
-      const credit = by.length > 1 ? `${by.slice(0, -1).join(', ')} & ${by.at(-1)}` : (by[0] ?? 'Traditional')
-      const dedupe = `${keyOf(name)}|${keyOf(by[0] ?? '')}`
-      const remember = (song: PackEntry) => {
-        for (const [artist, n] of credits.get(id) ?? []) {
-          for (const title of [name, name.replace(/\s*[([].*$/, '')]) {
-            const key = `${artist}|${keyOf(title)}`
-            if (!known.get(key)) known.set(key, by.includes(n) ? song : null)
-          }
-        }
-      }
-      const twin = best.get(dedupe)
-      if (twin) {
-        remember(twin)
-        continue
-      }
-      const meta: Meta = { by: credit }
-      if (years.get(id)) meta.y = years.get(id)
-      const names = [...(src.alt.get(id) ?? []), ...other].filter((n) => isLatin(n) && !/\(.*\)/.test(n))
-      const song = entry(id, tidy(name), fame, aliasList(name, names, 5), meta)
-      best.set(dedupe, song)
-      remember(song)
-    }
-    albumSongs = await albumTracks(known)
-    return [...best.values()]
-  },
-
   async artists() {
     const where = '?p wdt:P1902 ?sp ; wikibase:sitelinks ?s FILTER(?s >= 1)'
     const [ranking, d, ids] = await Promise.all([
@@ -322,7 +252,6 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     const matched = new Set<string>()
     const entries: PackEntry[] = []
     const profiles = group(ids)
-    spotifyOf.clear()
     for (const [id, fame] of d.fame) {
       const top = (profiles.get(id) ?? []).map((sp) => byId.get(sp)).filter((r) => !!r).sort((a, b) => b.listeners - a.listeners)[0]
       const label = d.label.get(id)
@@ -331,84 +260,15 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
       if (!usable(name) || !firstLetter(name)) continue
       if (!top && fame < 2) continue
       const names = [...(top ? [top.name] : []), ...(label ? [label] : []), ...(d.alt.get(id) ?? []), ...(d.other.get(id) ?? [])]
-      if (top) spotifyOf.set(id, top.spotify)
       const meta: Meta = top ? { ml: top.listeners } : { sp: profiles.get(id)![0] }
       entries.push(entry(id, tidy(name), fame, aliasList(name, names, 8), meta))
     }
     for (const r of ranking) {
       if (matched.has(r.spotify) || !usable(r.name) || !firstLetter(r.name)) continue
-      spotifyOf.set(`sp:${r.spotify}`, r.spotify)
       entries.push(entry(`sp:${r.spotify}`, tidy(r.name), 0, [], { ml: r.listeners }))
     }
     return entries
   },
-}
-
-/** Ranked artists' Spotify ids by entry id, filled in by the artists builder. */
-const spotifyOf = new Map<string, string>()
-
-/**
- * How many official editions a song needs before it is included. Everything by
- * the most played artists counts; further down, only what was released again.
- */
-function editionsNeeded(listeners: number, wikipedias: number): number {
-  if (listeners >= 10_000_000) return 1
-  return listeners >= 2_000_000 || wikipedias >= 25 ? 2 : 3
-}
-/** Some artists have thousands of recordings. Keep the most released ones. */
-const MOST_SONGS = 300
-
-/**
- * Album tracks from MusicBrainz by every artist in the listener ranking. Songs we
- * already have, by "artist|title", are only made as well known as they are there.
- */
-async function albumTracks(known: Map<string, PackEntry | null>): Promise<Song[]> {
-  const [entries, ids] = await Promise.all([builders.artists(), musicbrainzIds()])
-  const artists = entries.filter((e) => spotifyOf.has(e[0])).sort((a, b) => b[4]!.ml! - a[4]!.ml!)
-  const byMbid = new Map<string, PackEntry>()
-  for (const e of artists) {
-    for (const mbid of [...(ids.get(`sp:${spotifyOf.get(e[0])}`) ?? []), ...(ids.get(e[0]) ?? [])]) if (!byMbid.has(mbid)) byMbid.set(mbid, e)
-  }
-  const all = [...byMbid.keys()]
-  console.log(`  MusicBrainz knows ${new Set(byMbid.values()).size} of ${artists.length} ranked artists`)
-  const batches = Array.from({ length: Math.ceil(all.length / 300) }, (_, i) => all.slice(i * 300, (i + 1) * 300))
-  const songs = new Map<string, Song & { editions: number; artist: PackEntry }>()
-  await Promise.all(batches.map(async (batch, i) => {
-    for (const t of await tracks(`mb-songs-${i}`, batch)) {
-      const title = songTitle(t.title)
-      const artist = byMbid.get(t.artist)!
-      const key = title && `${artist[0]}|${keyOf(title)}`
-      if (!key) continue
-      const same = songs.get(key)
-      if (!same) songs.set(key, { by: artist[1], title, year: t.year, fame: 0, editions: t.editions, artist })
-      else {
-        // The most common spelling wins: "Astrothunder" over "ASTROTHUNDER".
-        if (t.editions > same.editions) same.title = title
-        same.editions = Math.max(same.editions, t.editions)
-        if (t.year && (!same.year || t.year < same.year)) same.year = t.year
-      }
-    }
-  }))
-  const count = new Map<PackEntry, number>()
-  return [...songs].sort((a, b) => b[1].editions - a[1].editions).flatMap(([key, { by, title, year, editions, artist }]) => {
-    const listeners = artist[4]!.ml!
-    // On the scale of Wikipedia editions: about 1 for an obscure song, 13 for a Kanye West album track.
-    const fame = Math.max(1, Math.round(Math.log2(listeners / 250_000) * (0.5 + 0.25 * Math.log2(1 + editions))))
-    const same = known.get(key)
-    if (same) same[2] = Math.max(same[2], fame)
-    if (known.has(key)) return []
-    const nth = (count.get(artist) ?? 0) + 1
-    if (nth > MOST_SONGS || editions < editionsNeeded(listeners, artist[2])) return []
-    count.set(artist, nth)
-    return [{ by, title, year, fame }]
-  })
-}
-
-async function creditNames(name: string, where: string): Promise<string[][]> {
-  const query = (lang: string) =>
-    sparql(`${name}-${lang}`, `SELECT DISTINCT ?p ?artist ?n WHERE { ${where} ?artist rdfs:label ?n FILTER(LANG(?n)="${lang}") }`)
-  const [en, mul] = await Promise.all([query('en'), query('mul')])
-  return [...mul, ...en]
 }
 
 /** The better of two spellings: Spotify's when Wikidata's is a slip away from it. */
@@ -418,21 +278,6 @@ function trustedName(label: string, spotify: string | undefined): string {
   if (label.startsWith(`${spotify} `) && /[a-z]\d+[a-z]/i.test(label.slice(spotify.length))) return spotify
   const key = keyOf(spotify)
   return key !== keyOf(label) && key.length >= 5 && [...oneEditAway(keyOf(label))].includes(key) ? spotify : label
-}
-
-/** Artist names whose Wikidata label is currently misspelled. */
-async function artistNames(): Promise<Map<string, string>> {
-  const [ranking, rows] = await Promise.all([
-    monthlyListeners(),
-    sparql('artists-spotify-names', 'SELECT DISTINCT ?p ?sp ?l WHERE { ?p wdt:P1902 ?sp ; wikibase:sitelinks ?s FILTER(?s >= 1) ?p rdfs:label ?l FILTER(LANG(?l)="en") }'),
-  ])
-  const names = new Map(ranking.map((r) => [r.spotify, r.name]))
-  const fixes = new Map<string, string>()
-  for (const [id, sp, label] of rows) {
-    const better = trustedName(label, names.get(sp))
-    if (better !== label) fixes.set(id, better)
-  }
-  return fixes
 }
 
 interface CuratedCountries { codes: string; items: Record<string, string>; names: Record<string, string>; aliases: Record<string, string[]> }
@@ -469,11 +314,9 @@ await Promise.all(
     try {
       const entries = (await builders[category]()).sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : 1))
       const lines = entries.map((e) => JSON.stringify(e)).join(',\n')
-      const more = category === 'songs' ? packSongs(albumSongs) : []
-      const songs = more.length ? `,"songs":[\n${more.map((l) => JSON.stringify(l)).join(',\n')}\n]` : ''
-      const json = `{"category":"${category}","built":"${built}","entries":[\n${lines}\n]${songs}}\n`
+      const json = `{"category":"${category}","built":"${built}","entries":[\n${lines}\n]}\n`
       await writeFile(`data/packs/${category}.json`, json)
-      console.log(`✓ ${category}: ${entries.length + (more.length ? albumSongs.length : 0)} answers, ${(Buffer.byteLength(json) / 1e6).toFixed(1)} MB`)
+      console.log(`✓ ${category}: ${entries.length} answers, ${(Buffer.byteLength(json) / 1e6).toFixed(1)} MB`)
     } catch (e) {
       failures.push(category)
       console.error(`✗ ${category}:`, e instanceof Error ? e.message : e)
