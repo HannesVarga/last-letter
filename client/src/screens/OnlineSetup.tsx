@@ -7,7 +7,8 @@ import { load, save } from '../lib/store.ts'
 import type { Online } from '../lib/useOnline.ts'
 import { Avatar } from '../ui/Avatars.tsx'
 import { CategoryPicker } from '../ui/bits.tsx'
-import { Back, Check, CHOICE_ICONS, Copy, Link } from '../ui/Icons.tsx'
+import { Back, Check, CHOICE_ICONS, Copy, Link, Share } from '../ui/Icons.tsx'
+import { QrCode } from '../ui/Qr.tsx'
 import { SettingsPanel, SettingsTags } from '../ui/Settings.tsx'
 import { NameField, nameOf, type NameValue } from '../ui/NameField.tsx'
 
@@ -39,7 +40,7 @@ export function OnlineEntry({ online, invite, onBack }: { online: Online; invite
     <form className="panel entry" onSubmit={(e) => { e.preventDefault(); void go('join') }}>
       <h2>{invite ? 'You’re invited' : 'Join a room'}</h2>
       <label htmlFor="code">Room code</label>
-      <input id="code" className="input code-input" value={code} onChange={(e) => setCode(cleanCode(e.target.value))} placeholder="8 characters" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+      <input id="code" className="input code-input" value={code} onChange={(e) => setCode(cleanCode(e.target.value))} placeholder={`${CODE_LENGTH} characters`} enterKeyHint="go" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
       <button type="submit" className="button purple big" disabled={!!busy}>{busy === 'join' ? 'Joining…' : 'Join room'}</button>
     </form>
   )
@@ -77,6 +78,32 @@ function CopyButton({ text, label, icon }: { text: string; label: string; icon: 
   return <button type="button" className="button quiet" onClick={copy}><Icon size={18} /> {done === null ? label : done ? 'Copied' : 'Copy blocked, select it instead'}</button>
 }
 
+/** The code, and quicker ways to get friends in: scan it, or send them the link. */
+function Invite({ code }: { code: string }) {
+  const link = `${location.origin}/?room=${code}`
+  // "localhost" means something else on every device.
+  const reachable = !/^(localhost|127\.|\[::1\])/.test(location.hostname)
+  const sheet = matchMedia('(pointer: coarse)').matches && 'share' in navigator
+  return (
+    <section className="panel lobby-code">
+      <div className="lobby-ways">
+        <div>
+          <p id="code-label">Room code</p>
+          <p className="code" aria-labelledby="code-label" aria-description={[...code].join(' ')}>{code}</p>
+          {reachable && <p className="hint">or scan to join</p>}
+        </div>
+        {reachable && <QrCode text={link} label="QR code that opens this room" />}
+      </div>
+      <div className="row center">
+        <CopyButton text={code} label="Copy code" icon="code" />
+        {sheet
+          ? <button type="button" className="button purple" onClick={() => void navigator.share({ title: 'Last Letter', text: `Join my Last Letter game with the code ${code}`, url: link }).catch(() => {})}><Share size={18} /> Invite friends</button>
+          : <CopyButton text={link} label="Copy link" icon="link" />}
+      </div>
+    </section>
+  )
+}
+
 export function Lobby({ room, online, onLeave }: { room: RoomView; online: Online; onLeave: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -105,14 +132,7 @@ export function Lobby({ room, online, onLeave }: { room: RoomView; online: Onlin
       <h1>{ready ? 'Ready when you are' : 'Waiting for friends'}</h1>
       {room.abandonedBy && <p className="banner warn" role="status">{room.abandonedBy} left, so that game doesn’t count.</p>}
       {online.lost && <p className="banner warn" role="status">Connection lost. Reconnecting…</p>}
-      <section className="panel lobby-code">
-        <p id="code-label">Room code</p>
-        <p className="code" aria-labelledby="code-label" aria-description={[...room.code].join(' ')}>{room.code.slice(0, 4)}<i />{room.code.slice(4)}</p>
-        <div className="row">
-          <CopyButton text={room.code} label="Copy code" icon="code" />
-          <CopyButton text={`${location.origin}/?room=${room.code}`} label="Copy invite link" icon="link" />
-        </div>
-      </section>
+      <Invite code={room.code} />
       <section className="lobby-seats" aria-live="polite">
         {room.names.map((name, i) => (
           <div key={i} className={`panel lobby-seat ${name ? '' : 'empty'}`}>

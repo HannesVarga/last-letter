@@ -247,8 +247,10 @@ section.entry { grid-template-rows: auto 1fr auto; }
 .code-input { text-transform: uppercase; letter-spacing: 0.16em; font-weight: 800; }
 .code-input::placeholder { text-transform: none; letter-spacing: 0; }
 .lobby-code { display: grid; justify-items: center; gap: 10px; padding: 20px; text-align: center; }
-.code { display: flex; font-size: clamp(2rem, 9vw, 3.6rem); font-weight: 900; line-height: 1; letter-spacing: 0.08em; color: var(--lime); user-select: all; }
-.code i { width: 0.35em; }
+.lobby-ways { display: flex; align-items: center; justify-content: center; gap: 14px 44px; }
+.lobby-ways > div { display: grid; gap: 8px; }
+.code { font-size: clamp(2.3rem, 10vw, 4rem); font-weight: 900; line-height: 1; letter-spacing: 0.08em; margin-right: -0.08em; color: var(--lime); user-select: all; }
+.qr { flex: none; width: 146px; height: 146px; padding: 13px; border: 3px solid var(--line); border-radius: 18px; background: #fff; fill: #13112d; }
 [data-theme='light'] .code { color: #5a37d6; }
 .lobby-seats { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .lobby-seat { display: flex; align-items: center; gap: 14px; padding: 14px 18px; }
@@ -553,6 +555,11 @@ section.entry { grid-template-rows: auto 1fr auto; }
   .modes, .setup-players, .entries { grid-template-columns: 1fr; }
   .add-player { min-height: 60px; }
   .lobby-seats { gap: 10px; }
+  .lobby-ways { gap: 16px; }
+  .lobby-code { padding: 16px 14px; }
+  .qr { width: 120px; height: 120px; padding: 11px; border-radius: 14px; }
+  .lobby-code .row { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 10px; }
+  .lobby-code .button { padding-inline: 8px; }
   .lobby-seat { gap: 10px; padding: 10px; }
   .lobby-seat .avatar { width: 44px; }
   .lobby-seat strong { font-size: 1rem; line-height: 1.2; }

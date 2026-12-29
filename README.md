@@ -4,7 +4,7 @@ A word chain game for one to four players. Name something from the category, and
 
 > Andrea Pirl**o** → **O**mar Reki**k** → **K**ant**é** → **E**rling Haalan**d** → **D**avid Beckham
 
-- **Online:** share a room code with up to three others.
+- **Online:** up to three others join with a five-character code, a link or a QR code.
 - **Same screen:** pass one device around.
 - **Solo:** take on the computer at three levels, or the clock.
 - **Daily challenge:** one category and one first letter for everyone, once a day, with scores to beat and a result to share.

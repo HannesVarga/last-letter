@@ -2,9 +2,10 @@ import type { Action, GameView, Reply, Seat } from './engine.ts'
 import type { Choice } from './pack.ts'
 import type { Settings } from './settings.ts'
 
-export const CODE_LENGTH = 8
-/** No 0/O, 1/I/L: codes get read aloud. */
-export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+/** Short enough to say out loud. Guessing one of 17 million takes far longer than a room lives. */
+export const CODE_LENGTH = 5
+/** No 0/O or 1/I/L, because codes get read aloud, and no vowels, so they never spell a word. */
+export const CODE_ALPHABET = 'BCDFGHJKMNPQRSTVWXYZ23456789'
 /** How long a disconnected player's seat is kept. */
 export const RECONNECT_MS = 60_000
 

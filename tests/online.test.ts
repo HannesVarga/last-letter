@@ -73,18 +73,18 @@ async function pair(category = 'countries') {
 }
 
 describe('rooms', () => {
-  test('codes are eight characters, rooms hold four, only the host starts', async () => {
+  test('codes are five characters, rooms hold four, only the host starts', async () => {
     const [a, b, c] = [new Client(), new Client(), new Client()]
     const made = await a.create('Ada')
     assert.ok(made.ok)
-    assert.match(made.ticket.code, /^[A-HJKMNP-Z2-9]{8}$/)
+    assert.match(made.ticket.code, /^[B-DF-HJKMNP-TV-Z2-9]{5}$/)
     assert.equal((await a.start()).ok, false, 'needs an opponent')
     assert.ok((await b.join(made.ticket.code, 'Bo')).ok)
     for (const name of ['', 'Bo']) assert.ok((await new Client().join(made.ticket.code, name)).ok)
     await a.until(() => a.room.names[3])
     assert.deepEqual(a.room.names, ['Ada', 'Bo', 'Guest 3', 'Bo 2'])
     assert.match((await c.join(made.ticket.code, 'Cy') as { error: string }).error, /full/)
-    assert.equal((await c.join('ZZZZZZZZ', 'Cy')).ok, false)
+    assert.equal((await c.join('ZZZZZ', 'Cy')).ok, false)
     assert.equal((await b.start()).ok, false)
     assert.equal((await b.pick('actors')).ok, false)
     assert.equal((await a.pick('nonsense')).ok, false)
