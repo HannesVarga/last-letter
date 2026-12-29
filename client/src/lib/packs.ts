@@ -32,9 +32,13 @@ async function store(): Promise<Cache | null> {
   }
 }
 
+const unreachable = () => navigator.onLine
+  ? 'Can’t reach the game server. If you run the game yourself, check that it is still running.'
+  : 'You are offline and this category has not been saved on this device yet.'
+
 async function text(category: Category): Promise<string> {
   const m = await manifest()
-  if (!m) throw new Error(navigator.onLine ? 'Can’t reach the game server. If you run the game yourself, check that it is still running.' : 'You are offline and this category has not been saved on this device yet.')
+  if (!m) throw new Error(unreachable())
   const url = urlOf(category, m[category].hash)
   const cache = await store()
   const saved = await cache?.match(url)
@@ -44,7 +48,7 @@ async function text(category: Category): Promise<string> {
     // Better an older pack than no game.
     const older = await cache?.match(`/api/packs/${category}`, { ignoreSearch: true })
     if (older) return older.text()
-    throw new Error('Could not download this category. Check your connection and try again.')
+    throw new Error(res ? 'Could not download this category. Try again in a moment.' : unreachable())
   }
   if (cache) {
     const old = await cache.keys(`/api/packs/${category}`, { ignoreSearch: true })

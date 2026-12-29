@@ -44,5 +44,7 @@ test('track names are cleaned up', () => {
     ['Stronger (Remastered 2020) [feat. Someone]', 'Stronger'], ['Swimming Pools (Drank)', 'Swimming Pools (Drank)'], ['Fixing A Hole - Remastered 2009', 'Fixing A Hole'],
     ['Creep (live in Oxford)', null], ['Partition (Someone remix)', null], ['[untitled]', null], ['Intro', null], ['Married (Los Angeles, September 1994)', null],
     ['Symphony no. 5 in C minor, op. 67: II. Andante', null], ['Live Forever', 'Live Forever'], ['AC/DC', 'AC/DC'],
+    ['Masques et Bergamasques, op. 112: Menuet', null], ['Chapter 30 - Lilo & Stitch', null], ['Track 8', null], ['Part II (On the Run)', 'Part II (On the Run)'],
+    ['Keine Lust (Jazz remix) (by Clawfinger)', null], ['Sliver - Live At Del Mar B-Side', null], ['Creep (acústico)', 'Creep'], ['Happy Xmas (War Is Over)', 'Happy Xmas (War Is Over)'],
   ] as const) assert.equal(songTitle(raw), title, raw)
 })
