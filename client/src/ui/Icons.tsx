@@ -46,11 +46,15 @@ const Film = icon(<><path d="M4 9.500h16V19a1.500 1.500 0 0 1-1.500 1.500h-13A1.
 const Pin = icon(<><path d="M12 21c4.500-4.700 7-8 7-11.200A7 7 0 0 0 5 9.800C5 13 7.500 16.300 12 21Z" /><circle cx="12" cy="9.800" r="2.300" /></>)
 const Landmark = icon(<path d="M4 9.500 12 4l8 5.500H4ZM6.500 10v7M10.200 10v7M13.800 10v7M17.500 10v7M4 20h16" />)
 const Mic = icon(<><rect x="8.800" y="3" width="6.400" height="11" rx="3.200" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3M8.500 21h7" /></>)
+const Pad = icon(<><path d="M7.500 6.500h9A5 5 0 0 1 21.500 11.500l.3 3.700a2.800 2.800 0 0 1-4.900 2L15 15H9l-1.900 2.200a2.800 2.800 0 0 1-4.900-2l.3-3.700a5 5 0 0 1 5-5Z" /><path d="M8 9.300v3.200M6.400 10.900h3.200" /><path d="M14.800 11.900v.1M17.400 9.900v.1" strokeWidth={2.900} /></>)
+const Tag = icon(<><path d="M3.500 11.700V5A1.500 1.500 0 0 1 5 3.500h6.700c.4 0 .8.2 1.100.400l7.700 7.700a1.500 1.500 0 0 1 0 2.100l-6.800 6.800a1.500 1.500 0 0 1-2.100 0l-7.700-7.700a1.500 1.500 0 0 1-.4-1.100Z" /><path d="M8 8v.1" strokeWidth={3} /></>)
+const Paw = icon(<><path d="M12 12c2.800 0 5.700 2.900 5.700 5.400 0 1.700-1.300 2.800-2.900 2.800-1 0-1.800-.5-2.800-.5s-1.800.5-2.800.5c-1.600 0-2.900-1.100-2.900-2.800C6.300 14.900 9.200 12 12 12Z" /><ellipse cx="4.700" cy="11" rx="1.500" ry="2" /><ellipse cx="9" cy="6" rx="1.600" ry="2.200" /><ellipse cx="15" cy="6" rx="1.600" ry="2.200" /><ellipse cx="19.300" cy="11" rx="1.500" ry="2" /></>)
+const Skyline = icon(<><path d="M2.500 20.500h19M4.500 20.500V11h5v9.500M9.500 20.500V5.500L14.500 3v17.500M14.500 20.500V9.500h5v11" /><path d="M12 8.500v.1M12 12.300v.1M12 16.100v.1M17 13.300v.1M17 16.800v.1M7 14.500v.1" strokeWidth={2.200} /></>)
 
 const Surprise = icon(<><path d="M4.500 11v9.500h15V11M3 7.500h18V11H3V7.500Z" /><path d="M9.800 14.800a2.300 2.300 0 1 1 3.300 1.200c-.7.300-1.100.600-1.100 1.200" transform="translate(0 -1)" /><path d="M12 7.500C10.500 3 5.500 3.500 6.800 6.200c.5 1 2.200 1.300 5.200 1.300 3 0 4.700-.3 5.200-1.300C18.500 3.500 13.500 3 12 7.500Z" /></>)
 
 export const CATEGORY_ICONS: Record<Category, ReturnType<typeof icon>> = {
-  footballers: Ball, actors: Masks, movies: Film, countries: Pin, capitals: Landmark, artists: Mic,
+  footballers: Ball, actors: Masks, movies: Film, artists: Mic, games: Pad, brands: Tag, animals: Paw, countries: Pin, capitals: Landmark, cities: Skyline,
 }
 export const CHOICE_ICONS: Record<Choice, ReturnType<typeof icon>> = { ...CATEGORY_ICONS, surprise: Surprise }
 

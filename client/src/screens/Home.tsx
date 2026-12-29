@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import { categoryOf, dayOf } from '../../../shared/daily.ts'
+import { CATEGORIES } from '../../../shared/pack.ts'
 import { pastGames } from '../lib/history.ts'
 import { dailyResult, dailyStats } from '../lib/scores.ts'
 import { Linked } from '../ui/bits.tsx'
@@ -62,7 +63,7 @@ export function Home({ onOnline, onLocal, onSolo, onDaily, onHistory }: Props) {
     <main className="home">
       <Sparkle className="h1" /><Sparkle className="h2" /><Sparkle className="h3" />
       <h1 className="hero"><span>Ready</span> <span>to</span> <span>play?</span></h1>
-      <p className="tagline">One to four players, six categories, one chain.</p>
+      <p className="tagline">One to four players, {CATEGORIES.length} categories, one chain.</p>
       <ChainDemo />
       <div className="modes">
         <button type="button" className="mode mode-online" onClick={onOnline}>

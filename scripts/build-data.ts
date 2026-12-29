@@ -34,6 +34,8 @@ function group(rows: string[][]): Multi {
   }
   return map
 }
+/** Wikidata classes for a VALUES clause, named so that they can be read. */
+const classes = (named: Record<string, string>) => Object.values(named).map((id) => `wd:${id}`).join(' ')
 const single = (rows: string[][]) => new Map(rows.map(([id, v]) => [id, v]))
 
 /** Everything we read about a set of items, whatever the category. */
@@ -202,6 +204,126 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     return draft
   },
 
+  async games() {
+    const where = '?p wdt:P31/wdt:P279* ?t . VALUES ?t { wd:Q7889 wd:Q7058673 } ?p wikibase:sitelinks ?s FILTER(?s >= 4)'
+    const [d, released] = await Promise.all([
+      describe('games', where, CORE_LANGS, 10),
+      sparql('games-released', `SELECT ?p (MIN(YEAR(?d)) AS ?y) WHERE { ${where} ?p wdt:P577 ?d } GROUP BY ?p`),
+    ])
+    const years = single(released)
+    const entries: PackEntry[] = []
+    const titles = new Set<string>()
+    for (const [id, fame] of d.fame) {
+      const name = d.label.get(id)
+      if (!usable(name) || !firstLetter(name)) continue
+      titles.add(keyOf(name))
+      const y = years.get(id)
+      entries.push(entry(id, tidy(name), fame, aliasList(name, [...(d.alt.get(id) ?? []), ...(d.other.get(id) ?? [])].filter(isLatin), 10), y ? { y } : {}))
+    }
+    for (const e of entries) {
+      const sequel = sequelInfo(e[1])
+      if (sequel && (sequel.explicit || titles.has(sequel.base))) {
+        e[3] ??= 0
+        e[4] = { ...e[4], g: sequel.base }
+      }
+    }
+    return entries
+  },
+
+  async brands() {
+    // Universities, clubs and grand hotels are often filed as businesses too.
+    const not = classes({ school: 'Q2385804', sportsClub: 'Q847017', sportsOrganization: 'Q4438121', sportsLeague: 'Q623109', building: 'Q41176', agency: 'Q327333', researchInstitute: 'Q31855', hospital: 'Q16917', museum: 'Q33506', library: 'Q7075', theatre: 'Q24354', theatreCompany: 'Q742421' })
+    const where = 'VALUES ?t { wd:Q431289 wd:Q4830453 } ?p wdt:P31/wdt:P279* ?t ; wikibase:sitelinks ?s FILTER(?s >= 8)'
+    const [d, others, from, { ids, names }] = await Promise.all([
+      describe('brands', where, CORE_LANGS, 30),
+      sparql('brands-not', `SELECT DISTINCT ?p WHERE { VALUES ?n { ${not} } ?p wdt:P31/wdt:P279* ?n ; wikibase:sitelinks ?s FILTER(?s >= 8) MINUS { ?p wdt:P31 wd:Q431289 } }`),
+      sparql('brands-country', `SELECT DISTINCT ?p ?c WHERE { ${where} ?p wdt:P17|wdt:P495 ?c }`),
+      countryItems(),
+    ])
+    const skip = new Set(others.map(([id]) => id))
+    const countries = group(from)
+    const entries: PackEntry[] = []
+    for (const [id, fame] of d.fame) {
+      const name = d.label.get(id)
+      if (skip.has(id) || !usable(name) || !firstLetter(name)) continue
+      const all = [name, ...(d.alt.get(id) ?? []), ...(d.other.get(id) ?? [])].filter(isLatin)
+      const plain = all.map(withoutLegalForm).filter((n) => n !== null)
+      const code = [...ids].find(([, item]) => countries.get(id)?.[0] === item)?.[0]
+      entries.push(entry(id, tidy(name), fame, aliasList(name, [...plain, ...all.slice(1)], 10), code ? { c: code, by: names.get(code)! } : {}))
+    }
+    return entries
+  },
+
+  async animals() {
+    const taxa = '?p wdt:P31 wd:Q16521 ; wikibase:sitelinks ?s FILTER(?s >= 15)'
+    // Dog and cow are words rather than species, and breeds are neither.
+    const words = `{ VALUES ?t { ${classes({ knownByCommonName: 'Q55983715', dogBreed: 'Q39367', catBreed: 'Q43577', horseBreed: 'Q1160573' })} } ?p wdt:P31 ?t ; wikibase:sitelinks ?s FILTER(?s >= 5) } UNION { ?p wdt:P279 wd:Q729 ; wikibase:sitelinks ?s FILTER(?s >= 12) }`
+    const curated: { add: Record<string, string[]>; not: string[] } = JSON.parse(await readFile('data/curated/animals.json', 'utf8'))
+    const [living, d, scientific, common, ranks, other] = await Promise.all([
+      sparql('animals-kingdom', 'SELECT DISTINCT ?p WHERE { ?p wdt:P171+ wd:Q729 ; wikibase:sitelinks ?s FILTER(?s >= 15) }'),
+      describe('animals', taxa, CORE_LANGS, 30),
+      sparql('animals-scientific', `SELECT DISTINCT ?p ?l WHERE { ${taxa} ?p wdt:P225 ?l }`),
+      sparql('animals-common', `SELECT DISTINCT ?p ?l WHERE { ${taxa} ?p wdt:P1843 ?l FILTER(LANG(?l)="en") }`),
+      sparql('animals-low-ranks', `SELECT DISTINCT ?p WHERE { VALUES ?r { ${classes({ genus: 'Q34740', species: 'Q7432' })} } ${taxa} ?p wdt:P105 ?r }`),
+      describe('animal-words', words, CORE_LANGS, 20),
+    ])
+    const latin = single(scientific)
+    const everyday = group(common)
+    const low = new Set(ranks.map(([id]) => id))
+    const skip = new Set(curated.not)
+    const entries: PackEntry[] = []
+    const add = (id: string, name: string | undefined, fame: number, aliases: string[]) => {
+      if (!usable(name) || !firstLetter(name) || skip.has(name.toLowerCase())) return
+      entries.push(entry(id, titleCase(tidy(name)), fame, aliasList(name, [...(curated.add[name.toLowerCase()] ?? []), ...aliases].filter(isLatin).map(titleCase), 14)))
+    }
+    const taken = new Set<string>()
+    for (const [id] of living) {
+      const label = d.label.get(id)
+      const names = everyday.get(id) ?? []
+      const isLatinName = label === latin.get(id)
+      // Tyrannosaurus has no other name. Arthropoda is not what anyone calls an animal.
+      if (isLatinName && !names.length && !(low.has(id) && d.fame.get(id)! >= 25)) continue
+      taken.add(id)
+      const rest = [...names, ...(d.alt.get(id) ?? []), ...(d.other.get(id) ?? []), ...(isLatinName && label ? [label] : [])]
+      add(id, isLatinName && names.length ? names[0] : label, d.fame.get(id)!, rest)
+    }
+    for (const [id, fame] of other.fame) {
+      if (!taken.has(id)) add(id, other.label.get(id), fame, [...(other.alt.get(id) ?? []), ...(other.other.get(id) ?? [])])
+    }
+    return entries
+  },
+
+  async cities() {
+    const { ids, names } = await countryItems()
+    const codeOf = new Map([...ids].map(([code, id]) => [id, code]))
+    const cities = '{ ?p wdt:P31/wdt:P279* wd:Q515 ; wikibase:sitelinks ?s FILTER(?s >= 40) }'
+    const big = '{ ?p wdt:P31/wdt:P279* wd:Q515 ; wikibase:sitelinks ?s ; wdt:P1082 ?n FILTER(?n >= 100000 && ?s >= 12) }'
+    const places = '{ ?p wdt:P31/wdt:P279* wd:Q486972 ; wikibase:sitelinks ?s FILTER(?s >= 60) }'
+    const swedish = '{ ?p wdt:P31 wd:Q12813115 ; wikibase:sitelinks ?s FILTER(?s >= 15) }'
+    const where = `${cities} UNION ${big} UNION ${places} UNION ${swedish}`
+    // Districts, provinces and whole metropolitan areas are not cities.
+    const parts = classes({ neighborhood: 'Q123705', district: 'Q149621', tokyoWard: 'Q5327704', japaneseWard: 'Q137773', metropolitanArea: 'Q1907114', province: 'Q10864048', quarter: 'Q2983893', upazila: 'Q620471', country: 'Q6256', state: 'Q3624078' })
+    const [d, located, not] = await Promise.all([
+      describe('cities', where, TITLE_LANGS, 60),
+      sparql('cities-country', `SELECT DISTINCT ?p ?c WHERE { ${where} ?p wdt:P17 ?c }`),
+      sparql('cities-not', `SELECT DISTINCT ?p WHERE { VALUES ?n { ${parts} } ?p wdt:P31/wdt:P279* ?n ; wikibase:sitelinks ?s FILTER(?s >= 12) MINUS { ?p wdt:P31/wdt:P279* wd:Q515 } }`),
+    ])
+    const skip = new Set(not.map(([id]) => id))
+    const country = group(located)
+    // Of all the Springfields, only the best-known one counts.
+    const seen = new Set<string>()
+    const entries: PackEntry[] = []
+    for (const [id, fame] of [...d.fame].sort((a, b) => b[1] - a[1])) {
+      const name = d.label.get(id)
+      const code = country.get(id)?.map((c) => codeOf.get(c)).find((c) => !!c)
+      if (skip.has(id) || !usable(name) || !firstLetter(name) || !code || seen.has(keyOf(name))) continue
+      seen.add(keyOf(name))
+      const other = [...(d.other.get(id) ?? []).filter(notCode), ...(d.alt.get(id) ?? []).filter((n) => keyOf(n).length > 3)].filter((n) => isLatin(n) && !n.includes(','))
+      entries.push(entry(id, tidy(name), fame, aliasList(name, other, 14), { c: code, by: names.get(code)! }))
+    }
+    return entries
+  },
+
   async countries() {
     const { ids, langs, names, curated } = await countryItems()
     return [...ids].map(([code, id]) => {
@@ -269,6 +391,19 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     }
     return entries
   },
+}
+
+const SMALL_WORDS = new Set(['of', 'the', 'and', 'or', 'in', 'de', 'la', 'du', 'des', 'der', "o'", 'à'])
+/** "giant panda" → "Giant Panda", like the names in every other category. */
+const titleCase = (name: string) => name.split(' ').map((w, i) => (i && SMALL_WORDS.has(w) ? w : w.replace(/^\p{Ll}/u, (c) => c.toUpperCase()))).join(' ')
+
+const LEGAL_FORM = /[\s,]+(?:inc|incorporated|corp|corporation|company|co|group|ltd|limited|llc|plc|ag|se|sa|s\.a|spa|s\.p\.a|ab|as|a\/s|oy|oyj|nv|n\.v|bv|gmbh|kg|holdings?|international|electronics|motors?|motor)\.?$/i
+
+/** "Toyota Motor Corporation" is Toyota to anyone but its lawyers. */
+function withoutLegalForm(name: string): string | null {
+  let short = name
+  while (LEGAL_FORM.test(short)) short = short.replace(LEGAL_FORM, '')
+  return short === name || keyOf(short).length < 2 ? null : short
 }
 
 /** The better of two spellings: Spotify's when Wikidata's is a slip away from it. */

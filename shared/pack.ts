@@ -1,7 +1,10 @@
 /** On-disk and over-the-wire shape of one category's answer database. */
 
-export const CATEGORIES = ['footballers', 'actors', 'movies', 'countries', 'capitals', 'artists'] as const
+export const CATEGORIES = ['footballers', 'actors', 'movies', 'artists', 'games', 'brands', 'animals', 'countries', 'capitals', 'cities'] as const
 export type Category = (typeof CATEGORIES)[number]
+
+/** Categories whose numbered sequels count as one answer. */
+export const NUMBERED: ReadonlySet<Category> = new Set<Category>(['movies', 'games'])
 
 /** What players pick: a category, or a surprise that is drawn for every game. */
 export type Choice = Category | 'surprise'
@@ -19,7 +22,7 @@ export interface Meta {
   k?: 'f' | 's'
   /** ISO country code: production country, or the country itself. */
   c?: string
-  /** Country name for capitals. */
+  /** Country name for cities and brands. */
   by?: string
   /** Numbered-sequel family key. */
   g?: string

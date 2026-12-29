@@ -1,7 +1,7 @@
 import { lettersOf } from '../../../shared/answers.ts'
 import type { ChainEntry, GameView, Missed as MissedAnswers, Seat } from '../../../shared/engine.ts'
 import { Art } from '../ui/Art.tsx'
-import { detail, faceOf, listNames } from '../ui/bits.tsx'
+import { About, detail, faceOf, listNames } from '../ui/bits.tsx'
 
 /** What is needed to look back on a game, whether it is still running or long over. */
 export type Played = Pick<GameView, 'chain' | 'players' | 'category' | 'mode'>
@@ -14,7 +14,7 @@ export function Chain({ view }: { view: Played }) {
       <span className="n">{e.n}</span>
       <Art category={e.category ?? view.category} id={e.id} name={e.text} country={e.country} size="thumb" />
       <div>
-        <strong>{e.text}{e.rare && <b className="rare">Deep cut</b>}</strong>
+        <strong><About id={e.id}>{e.text}</About>{e.rare && <b className="rare">Deep cut</b>}</strong>
         <small>{[detail(e), e.corrected ? `corrected from “${e.corrected}”` : e.approved ? (view.mode === 'solo' ? 'on your word' : `approved by ${view.players.length > 2 ? 'the others' : 'opponent'}`) : ''].filter(Boolean).join(' · ')}</small>
       </div>
       {!alone && <span className={`who who-${faceOf(view, e.player)}`}>{view.players[e.player].name}</span>}
@@ -59,7 +59,7 @@ export function Missed({ missed, name }: { missed: MissedAnswers | null; name: s
   return (
     <section className="missed">
       <h2>{name} could have said</h2>
-      <ul>{missed.answers.map((a) => <li key={a.text}><strong>{a.text}</strong>{a.by && <small>{a.by}</small>}</li>)}</ul>
+      <ul>{missed.answers.map((a) => <li key={a.text}><strong><About id={a.id}>{a.text}</About></strong>{a.by && <small>{a.by}</small>}</li>)}</ul>
     </section>
   )
 }
