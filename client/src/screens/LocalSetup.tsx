@@ -3,7 +3,7 @@ import { BOTS, LEVELS } from '../../../shared/bot.ts'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
 import { MAX_PLAYERS, MIN_PLAYERS, type Level, type Seat } from '../../../shared/engine.ts'
 import { isChoice, SURPRISE, type Choice } from '../../../shared/pack.ts'
-import { cleanSettings, type Settings } from '../../../shared/settings.ts'
+import { cleanSettings, TOGETHER, type Settings } from '../../../shared/settings.ts'
 import { offlineState, saveAll, type OfflineState } from '../lib/packs.ts'
 import { load, save } from '../lib/store.ts'
 import type { LocalSetupChoice } from '../lib/useLocalGame.ts'
@@ -12,6 +12,7 @@ import { CategoryPicker } from '../ui/bits.tsx'
 import { Back, Check, Download, Plus } from '../ui/Icons.tsx'
 import { SettingsPanel } from '../ui/Settings.tsx'
 import { NameField, nameOf, type NameValue } from '../ui/NameField.tsx'
+import { TogetherNote } from './Together.tsx'
 
 function OfflineNote() {
   const [state, setState] = useState<OfflineState | null>(null)
@@ -57,7 +58,8 @@ const LEVEL_NAMES: Record<Level, string> = { easy: 'Easy', medium: 'Medium', har
 export function LocalSetup({ solo, onBack, onStart }: { solo: boolean; onBack: () => void; onStart: (setup: LocalSetupChoice) => Promise<void> }) {
   const [namesKey, settingsKey] = solo ? ['solo-name', 'solo-settings'] : ['local-names', 'settings']
   const [names, setNames] = useState<NameValue[]>(() => load(namesKey, solo ? [NOBODY] : [NOBODY, NOBODY]))
-  const [level, setLevel] = useState<Level>(() => load('level', 'easy'))
+  const [level, setLevel] = useState<Level | 'clock'>(() => load('level', 'easy'))
+  const clock = solo && level === 'clock'
   const [category, setCategory] = useState<Choice>(() => {
     const last = load<unknown>('category', null)
     return isChoice(last) ? last : 'footballers'
@@ -76,11 +78,11 @@ export function LocalSetup({ solo, onBack, onStart }: { solo: boolean; onBack: (
     save(namesKey, names)
     if (solo) save('level', level)
     save('category', category)
-    save(settingsKey, settings)
+    if (!clock) save(settingsKey, settings)
     setBusy(true)
     setError(null)
     try {
-      await onStart({ category, names: distinct(ready), settings, ...(solo ? { bot: level } : {}) })
+      await onStart({ category, names: distinct(ready), settings: clock ? TOGETHER : settings, ...(solo && level !== 'clock' ? { bot: level } : {}) })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start the game.')
       setBusy(false)
@@ -104,10 +106,11 @@ export function LocalSetup({ solo, onBack, onStart }: { solo: boolean; onBack: (
           ))}
           {solo && (
             <fieldset className="choice levels">
-              <legend>The computer</legend>
+              <legend>You against</legend>
               {LEVELS.map((l) => (
-                <label key={l} className={l === level ? 'on' : ''}><input type="radio" name="level" checked={l === level} onChange={() => setLevel(l)} /><strong>{LEVEL_NAMES[l]}</strong><small>{BOTS[l].blurb}</small></label>
+                <label key={l} className={l === level ? 'on' : ''}><input type="radio" name="level" checked={l === level} onChange={() => setLevel(l)} /><strong>{BOTS[l].name}</strong><small>{LEVEL_NAMES[l]}. {BOTS[l].blurb}</small></label>
               ))}
+              <label className={clock ? 'on' : ''}><input type="radio" name="level" checked={clock} onChange={() => setLevel('clock')} /><strong>The clock</strong><small>How long a chain can you build?</small></label>
             </fieldset>
           )}
           {!solo && names.length < MAX_PLAYERS && (
@@ -115,7 +118,9 @@ export function LocalSetup({ solo, onBack, onStart }: { solo: boolean; onBack: (
           )}
         </div>
         <CategoryPicker value={category} onChange={setCategory} disabled={busy} />
-        <SettingsPanel value={settings} onChange={setSettings} solo={solo} />
+        {clock
+          ? <section className="settings" aria-label="Against the clock"><h2>Against the clock</h2><TogetherNote category={category} size={1} /></section>
+          : <SettingsPanel value={settings} onChange={setSettings} solo={solo} />}
         {error && <p className="field-error" role="alert">{error}</p>}
         <button type="submit" className="button primary big" disabled={busy}>{busy ? (category === SURPRISE ? 'Loading…' : `Loading ${CATEGORY_INFO[category].many}…`) : 'Start game'}</button>
         <OfflineNote />

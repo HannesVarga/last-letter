@@ -243,7 +243,7 @@ export class Room {
     const result = this.game?.view(null).result
     if (!result || this.counted) return
     this.counted = true
-    const winner = this.players.find((p) => p.seat === result.winner)
+    const winner = result.winner === null ? undefined : this.players.find((p) => p.seat === result.winner)
     if (winner) winner.wins++
   }
 

@@ -1,10 +1,15 @@
 # Last Letter
 
-A word chain game for two to four players, or for one against the computer. Name something from the category, and your answer has to start with the last letter of the one before:
+A word chain game for one to four players. Name something from the category, and your answer has to start with the last letter of the one before:
 
 > Andrea Pirl**o** → **O**mar Reki**k** → **K**ant**é** → **E**rling Haalan**d** → **D**avid Beckham
 
-Play online with a room code, pass one device back and forth, or take on a computer opponent at three levels. There are no accounts and no rounds. The game ends when someone has no answer and someone else does.
+- **Online:** share a room code with up to three others.
+- **Same screen:** pass one device around.
+- **Solo:** take on the computer at three levels, or the clock.
+- **Daily challenge:** one category and one first letter for everyone, once a day, with scores to beat and a result to share.
+
+There are no accounts and no rounds. A game ends when someone has no answer and someone else does. In Team up, you all play for the longest chain instead.
 
 **Categories:** footballers, actors, movies & series, countries, capital cities, music artists.
 
@@ -60,9 +65,16 @@ Settings are optional and listed in [.env.example](.env.example). The useful one
 - Online, nobody can stall: a review that is ignored for a minute counts as accepted, and a turn without a time limit ends after two minutes.
 - Answers that hardly anyone would think of are marked as deep cuts.
 
+### Team up, against the clock and the daily challenge
+
+- Everyone shares one clock that starts at 60 seconds. Nobody is knocked out: when it runs out, the length of the chain is the result.
+- An answer adds 6 seconds at first, one less after every ten answers, and never less than 2. A deep cut adds 3 more.
+- A new letter costs 10 seconds. Only answers the database knows count.
+- The daily challenge is worked out from the date, so everyone gets the same one without a server keeping it. It changes at midnight local time. The scores to beat come from the three computer players, playing the same challenge. There is one try a day, and results and streaks stay on the device.
+
 ### Settings
 
-These are the classic rules. Before a game, whoever sets it up (online, the host) can pick a preset, Classic, Party, Blitz or Full chaos, or change the details:
+These are the classic rules. Before a game, whoever sets it up (online, the host) can pick a preset, Classic, Party, Blitz, Full chaos or Team up, or change the details:
 
 | Setting | Choices |
 | --- | --- |

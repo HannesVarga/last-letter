@@ -2,7 +2,7 @@
   "name": "last-letter",
   "version": "1.0.0",
   "private": true,
-  "description": "Last Letter: a word-chain party game for two to four players, online or on one screen.",
+  "description": "Last Letter: a word-chain game for one to four players, online or on one screen.",
   "type": "module",
   "engines": {
     "node": ">=22.18"

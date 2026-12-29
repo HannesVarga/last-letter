@@ -16,6 +16,10 @@ export interface PastGame {
   reason: LoseReason
   /** Played with the chaos wheel. */
   chaos?: boolean
+  /** Everyone who shared the clock, when nobody could lose. */
+  team?: string[]
+  /** The day of a daily challenge. */
+  daily?: number
 }
 
 export const KEEP_MS = 7 * 86_400_000
@@ -28,14 +32,15 @@ export function pastGames(now = Date.now()): PastGame[] {
   return recent
 }
 
-export function record(view: GameView) {
+export function record(view: GameView, daily?: number) {
   if (!view.result) return
   const games = pastGames()
   if (games.some((g) => g.id === view.id)) return
   const { winner, loser, reason } = view.result
+  const team = winner === null ? view.players.map((p) => p.name) : undefined
   const beaten = view.players.filter((p) => p.out).sort((a, b) => a.out!.place - b.out!.place).map((p) => p.name)
   save('history', [
-    { id: view.id, winner: view.players[winner].name, loser: view.players[loser].name, beaten, category: view.category, mode: view.mode, at: Date.now(), answers: view.chain.length, reason, ...(view.settings.chaos ? { chaos: true } : {}) },
+    { id: view.id, winner: winner === null ? '' : view.players[winner].name, loser: view.players[loser].name, beaten, category: view.category, mode: view.mode, at: Date.now(), answers: view.chain.length, reason, ...(view.settings.chaos ? { chaos: true } : {}), ...(team ? { team } : {}), ...(daily === undefined ? {} : { daily }) },
     ...games,
   ].slice(0, 200))
 }

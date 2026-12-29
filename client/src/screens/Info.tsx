@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
+import { numberOf } from '../../../shared/daily.ts'
 import { clearHistory, pastGames } from '../lib/history.ts'
 import { Dialog } from '../ui/Dialog.tsx'
 import { CHAOS, CHAOS_INFO } from '../../../shared/settings.ts'
@@ -22,14 +23,24 @@ export function HistoryPopup({ onClose }: { onClose: () => void }) {
                 // The category may have been removed since the game was played.
                 const Icon = CATEGORY_ICONS[g.category] ?? Clock
                 const beaten = g.beaten ?? [g.loser]
+                const kind = g.daily !== undefined ? `Daily #${numberOf(g.daily)}` : g.team?.length === 1 ? 'Against the clock' : { online: 'Online', local: 'Same screen', solo: 'Solo' }[g.mode]
                 return (
                   <li key={g.id}>
                     <Icon size={26} />
                     <div>
-                      <strong>{g.winner} beat {listNames(beaten)}</strong>
-                      <small>{g.loser} {WHY[g.reason]}{beaten.length > 1 ? ' last,' : ''} after {g.answers === 1 ? '1 answer' : `${g.answers} answers`}</small>
+                      {g.team ? (
+                        <>
+                          <strong>{g.answers} in a row{g.team.length > 1 && ` by ${listNames(g.team)}`}</strong>
+                          <small>{g.reason === 'gave-up' ? 'Stopped before time ran out' : 'Until time ran out'}</small>
+                        </>
+                      ) : (
+                        <>
+                          <strong>{g.winner} beat {listNames(beaten)}</strong>
+                          <small>{g.loser} {WHY[g.reason]}{beaten.length > 1 ? ' last,' : ''} after {g.answers === 1 ? '1 answer' : `${g.answers} answers`}</small>
+                        </>
+                      )}
                     </div>
-                    <small className="meta">{CATEGORY_INFO[g.category]?.label ?? 'Old category'}{g.chaos && ' · Chaos'} · {{ online: 'Online', local: 'Same screen', solo: 'Solo' }[g.mode]}<br /><time dateTime={new Date(g.at).toISOString()}>{when.format(g.at)}</time></small>
+                    <small className="meta">{CATEGORY_INFO[g.category]?.label ?? 'Old category'}{g.chaos && ' · Chaos'} · {kind}<br /><time dateTime={new Date(g.at).toISOString()}>{when.format(g.at)}</time></small>
                   </li>
                 )
               })}
@@ -49,6 +60,10 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         <p>Two to four players, or you and the computer, take turns naming something from the category. The first letter is drawn, and then every answer starts with the last letter of the one before: <b>Pirlo</b> → <b>Omar Rekik</b> → <b>Kanté</b>. Numbers don’t count, so <b>CR7</b> ends on R.</p>
         <h3>Losing</h3>
         <p>You’re out if you give up or run out of time, and the next player gets the same letter. The last one standing wins, but has to <b>back it up</b> first by answering that letter too. If nobody can, nobody is out and the game picks another letter from the last answer: after <b>Germany</b>, the Y could become an R.</p>
+        <h3>Team up and against the clock</h3>
+        <p>In <b>Team up</b>, everyone shares one clock that starts at 60 seconds. Every answer adds a few more, and a <b>deep cut</b> adds three on top. The longer the chain, the less an answer adds. Nobody can lose: you play for the longest chain. A new letter costs 10 seconds. <b>Against the clock</b> is the same game on your own, under Solo.</p>
+        <h3>Daily challenge</h3>
+        <p>One category and one first letter for everyone, every day, against the clock. You get one try, and three computers have left a score to beat.</p>
         <h3>The clock</h3>
         <p>Three wrong guesses in one turn start a 10-second timer, and more guesses won’t reset it. When any clock runs out, whatever you’ve typed is sent, so half a second is enough. Online, a turn without a time limit still ends after two minutes.</p>
         <h3>Game settings</h3>

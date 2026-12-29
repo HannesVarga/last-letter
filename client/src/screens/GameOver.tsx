@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
-import { lettersOf } from '../../../shared/answers.ts'
-import type { ChainEntry, GameView, LoseReason, Seat } from '../../../shared/engine.ts'
+import type { LoseReason, Seat } from '../../../shared/engine.ts'
 import type { Session } from '../lib/session.ts'
 import { Avatar } from '../ui/Avatars.tsx'
 import { faceOf, listNames, Reactions } from '../ui/bits.tsx'
 import { Clock, Sparkle } from '../ui/Icons.tsx'
-import { Chain } from './GameScreen.tsx'
+import { Chain, Highlights, Missed } from './Recap.tsx'
+import { TogetherOver } from './Together.tsx'
 
 export const WHY: Record<LoseReason, string> = { timeout: 'ran out of time', 'gave-up': 'gave up', left: 'left the game', bomb: 'was holding the bomb' }
 
-interface Props {
+export interface OverProps {
   session: Session
   /** Straight into another game with the same players and settings, for whoever may start one. */
   onAgain?: () => Promise<unknown>
@@ -19,41 +19,6 @@ interface Props {
   onNewGame: () => void
   onHistory: () => void
   onHome: () => void
-}
-
-/** Something to brag about after the game. */
-function Highlights({ view }: { view: GameView }) {
-  const { chain, players } = view
-  if (chain.length < 3) return null
-  const best = (score: (e: ChainEntry) => number) => chain.reduce((a, b) => (score(b) > score(a) ? b : a))
-  const longest = best((e) => lettersOf(e.text).length)
-  const timed = chain.filter((e) => e.ms !== undefined)
-  const quickest = timed.length ? timed.reduce((a, b) => (b.ms! < a.ms! ? b : a)) : null
-  const known = chain.filter((e) => e.fame !== undefined)
-  const rarest = known.length ? known.reduce((a, b) => (b.fame! < a.fame! ? b : a)) : null
-  const counts = players.map((_, seat) => chain.filter((e) => e.player === seat).length)
-  const most = Math.max(...counts)
-  const top = players.filter((_, seat) => counts[seat] === most).map((p) => p.name)
-  return (
-    <dl className="highlights">
-      <div><dt>Longest answer</dt><dd>{longest.text}</dd><dd className="by">{players[longest.player].name}</dd></div>
-      {quickest && <div><dt>Quickest answer</dt><dd>{quickest.text}</dd><dd className="by">{players[quickest.player].name}, {(quickest.ms! / 1000).toFixed(1)} s</dd></div>}
-      {rarest && <div><dt>Rarest answer</dt><dd>{rarest.text}</dd><dd className="by">{players[rarest.player].name}</dd></div>}
-      <div><dt>Most answers</dt><dd>{most}</dd><dd className="by">{listNames(top)}</dd></div>
-    </dl>
-  )
-}
-
-/** What the loser could have said. */
-function Missed({ session: { view, you } }: { session: Session }) {
-  const { missed } = view
-  if (!missed) return null
-  return (
-    <section className="missed">
-      <h2>{missed.seat === you ? 'You' : view.players[missed.seat].name} could have said</h2>
-      <ul>{missed.answers.map((a) => <li key={a.text}><strong>{a.text}</strong>{a.by && <small>{a.by}</small>}</li>)}</ul>
-    </section>
-  )
 }
 
 /** Games won since these players started, once there is more than one. */
@@ -66,7 +31,11 @@ function Score({ session: { view, wins } }: { session: Session }) {
   )
 }
 
-export function GameOver({ session, onAgain, rematch, onNewGame, onHistory, onHome }: Props) {
+export function GameOver(props: OverProps) {
+  return props.session.view.result!.winner === null ? <TogetherOver {...props} /> : <Verdict {...props} winner={props.session.view.result!.winner} />
+}
+
+function Verdict({ session, onAgain, rematch, onNewGame, onHistory, onHome, winner }: OverProps & { winner: Seat }) {
   const { view, you } = session
   const [busy, setBusy] = useState(false)
   const again = async () => {
@@ -74,7 +43,7 @@ export function GameOver({ session, onAgain, rematch, onNewGame, onHistory, onHo
     await onAgain?.()
     setBusy(false)
   }
-  const { winner, loser, reason, backed } = view.result!
+  const { loser, reason, backed } = view.result!
   const [win, lose] = [view.players[winner].name, view.players[loser].name]
   const stuck = view.letter && reason !== 'left' && reason !== 'bomb' ? ` on the letter ${view.letter}` : ''
   const beaten = view.players.flatMap((p, seat) => (p.out ? [{ ...p.out, name: p.name, seat: seat as Seat }] : [])).sort((a, b) => a.place - b.place)
@@ -92,7 +61,7 @@ export function GameOver({ session, onAgain, rematch, onNewGame, onHistory, onHo
             {beaten.map((p) => <li key={p.seat}><b>{p.place}</b><Avatar seat={p.seat} /><strong>{p.name}</strong><small>{WHY[p.reason]}</small></li>)}
           </ol>
         )}
-        <Missed session={session} />
+        <Missed missed={view.missed} name={view.missed?.seat === you ? 'You' : view.players[view.missed?.seat ?? loser].name} />
         <Score session={session} />
         <Highlights view={view} />
         {rematch && rematch.names.length > 0 && <p className="wants" role="status">{listNames(rematch.names)} {rematch.names.length > 1 ? 'want' : 'wants'} a rematch!</p>}

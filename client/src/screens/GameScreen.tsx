@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { CATEGORY_INFO } from '../../../shared/categories.ts'
-import { WATCHING, type Action, type ChainEntry, type GameView, type Seat } from '../../../shared/engine.ts'
+import { LETTER_COST_MS, WATCHING, type Action, type GameView, type Seat } from '../../../shared/engine.ts'
 import { CHAOS, CHAOS_INFO, ruleText } from '../../../shared/settings.ts'
 import type { Session } from '../lib/session.ts'
 import { sound } from '../lib/sound.ts'
@@ -11,7 +11,9 @@ import { Confirm } from '../ui/Dialog.tsx'
 import { CATEGORY_ICONS, CHAOS_ICONS, Dice, Flag, Heart, Skip, Sparkle, Wheel } from '../ui/Icons.tsx'
 import { NeonRing } from '../ui/NeonRing.tsx'
 import { ChoosePopup, ProvePopup, ReviewPopup } from './Popups.tsx'
+import { Chain } from './Recap.tsx'
 import { SpinPopup } from './Spin.tsx'
+import { GoalBar } from './Together.tsx'
 
 function PlayerCard({ session: { view, you, typing, reactions }, seat, away }: { session: Session; seat: Seat; away: boolean }) {
   const p = view.players[seat]
@@ -43,28 +45,6 @@ function PlayerCard({ session: { view, you, typing, reactions }, seat, away }: {
           ))}
         </ul>
       </div>
-    </section>
-  )
-}
-
-export function Chain({ view }: { view: GameView }) {
-  if (!view.chain.length) return null
-  const row = (e: ChainEntry) => (
-    <li key={e.n} className="link-row">
-      <span className="n">{e.n}</span>
-      <Art category={e.category ?? view.category} id={e.id} name={e.text} country={e.country} size="thumb" />
-      <div>
-        <strong>{e.text}{e.rare && <b className="rare">Deep cut</b>}</strong>
-        <small>{[detail(e), e.corrected ? `corrected from “${e.corrected}”` : e.approved ? (view.mode === 'solo' ? 'on your word' : `approved by ${view.players.length > 2 ? 'the others' : 'opponent'}`) : ''].filter(Boolean).join(' · ')}</small>
-      </div>
-      <span className={`who who-${faceOf(view, e.player)}`}>{view.players[e.player].name}</span>
-      <span className="last" title={e.rerolled ? `${e.last} was replaced` : `Next letter: ${e.last}`}>{e.rerolled ? <><s>{e.last}</s>{e.rerolled}</> : e.last}</span>
-    </li>
-  )
-  return (
-    <section className="chain">
-      <h2>Name chain <b className="count">{view.chain.length}</b></h2>
-      <ol reversed>{[...view.chain].reverse().map(row)}</ol>
     </section>
   )
 }
@@ -124,6 +104,8 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
   const played = view.chain.length
   const standing = view.players.filter((p) => !p.out)
   const out = typeof you === 'number' && !!view.players[you].out
+  const { together } = view.settings
+  const alone = view.players.length === 1
   const gone = away.filter((seat) => !view.players[seat].out).map((seat) => view.players[seat].name)
 
   // A new turn starts with an empty, focused field. Touch keyboards stay
@@ -156,11 +138,13 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
 
   const { backup } = view
   const doing = view.phase === 'prove' ? 'is writing a proof' : typing ? 'is typing…' : backup ? 'has to back it up' : 'is thinking'
-  const heading = !mine ? `${player.name} ${doing}` : backup ? (you === null ? `${player.name}, back it up` : 'Back it up') : you === null ? `${player.name}’s turn` : 'Your turn'
+  const heading = alone ? (played ? 'Keep it going' : 'Go!') : !mine ? `${player.name} ${doing}` : backup ? (you === null ? `${player.name}, back it up` : 'Back it up') : you === null ? `${player.name}’s turn` : 'Your turn'
   // The clock against stalling shows up without warning, so say what it is.
   const idling = !!clock?.quiet && mine
   const me = you === null ? `${player.name}` : 'You'
-  const giveUp = backup
+  const giveUp = alone
+    ? `${session.daily ? 'Your result for today' : 'Your chain'} will be ${played === 1 ? '1 answer' : `${played} answers`}.`
+    : backup
     ? 'Then nobody goes out, and the game continues with a new letter.'
     : spare > 1
       ? `${me} ${you === null ? 'loses' : 'lose'} a life, and the next player gets the same letter.`
@@ -181,19 +165,22 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
       {lost && <p className="banner warn" role="status">Connection lost. Reconnecting…</p>}
       {!lost && gone.length > 0 && <p className="banner warn" role="status">{listNames(gone)} lost connection. Their seat is kept for a minute.</p>}
       {(out || you === WATCHING) && <p className="banner calm" role="status">{out ? 'You’re out. Stay and watch who wins.' : 'You joined mid-game, so you’re watching this one. You’ll play in the next.'}</p>}
-      <div className={`players players-${view.players.length}`}>
+      {!alone && <div className={`players players-${view.players.length}`}>
         {view.players.map((_, i) => (
           <Fragment key={i}>
             {i === 1 && view.players.length === 2 && <span className="vs" aria-hidden="true">VS</span>}
             <PlayerCard session={session} seat={i as Seat} away={away.includes(i as Seat)} />
           </Fragment>
         ))}
-      </div>
+      </div>}
+
+      {together && <GoalBar session={session} />}
 
       <RuleBanner view={view} />
 
       <section className={`panel board ${mine ? '' : 'waiting'} ${clock ? 'timed' : ''} ${backup ? 'backing' : ''}`}>
         {clock && <NeonRing left={clock.left} total={clock.total} paused={clock.paused} at={at} audible />}
+        {latest?.gain && <b key={latest.n} className="gain" aria-hidden="true">+{latest.gain}</b>}
         <div className="stage">
           {dark
             ? <div className="art art-stage art-dark"><strong aria-hidden="true">?</strong></div>
@@ -233,7 +220,8 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
           {!out && you !== WATCHING && <div className="actions">
             {(view.settings.helps > 0 || player.skips > 0) && <button type="button" className={`button quiet ${player.skips ? '' : 'spent'}`} disabled={!canType || !player.skips || !view.letter || !!backup} onClick={() => void run({ type: 'skip' })}><Skip size={18} /> Skip turn</button>}
             {(view.settings.helps > 0 || player.letters > 0) && <button type="button" className={`button quiet ${player.letters ? '' : 'spent'}`} disabled={!canType || !player.letters || !view.letter || !!backup} onClick={() => void run({ type: 'random' })}><Dice size={18} /> Random letter</button>}
-            <button type="button" className="button quiet give-up" disabled={lost || view.phase === 'over' || ((spare > 1 || !!backup) && !mine)} onClick={() => setQuitting(true)}><Flag size={18} /> {backup && mine ? 'I can’t either' : 'Give up'}</button>
+            {together && <button type="button" className="button quiet" disabled={!canType} onClick={() => void run({ type: 'random' })}><Dice size={18} /> New letter <small>−{LETTER_COST_MS / 1000} s</small></button>}
+            {(!together || alone) && <button type="button" className="button quiet give-up" disabled={lost || view.phase === 'over' || ((spare > 1 || !!backup) && !mine)} onClick={() => setQuitting(true)}><Flag size={18} /> {alone ? 'Stop here' : backup && mine ? 'I can’t either' : 'Give up'}</button>}
           </div>}
         </div>
       </section>
@@ -249,7 +237,7 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
       {proving && (view.phase === 'play' || view.phase === 'prove') && mine && view.attempt && <ProvePopup session={session} onSent={() => setProving(false)} onClose={() => { setProving(false); void act({ type: 'prove', open: false }) }} />}
       {view.phase === 'review' && <ReviewPopup session={session} />}
       {quitting && view.phase !== 'review' && view.phase !== 'spin' && (
-        <Confirm title={backup ? 'No answer?' : 'Give up?'} yes={backup ? 'I can’t either' : 'Give up'} no="Keep playing" onNo={() => setQuitting(false)} onYes={() => { setQuitting(false); void run({ type: 'give-up' }) }}>
+        <Confirm title={alone ? 'Stop here?' : backup ? 'No answer?' : 'Give up?'} yes={alone ? 'Stop' : backup ? 'I can’t either' : 'Give up'} no="Keep playing" onNo={() => setQuitting(false)} onYes={() => { setQuitting(false); void run({ type: 'give-up' }) }}>
           {giveUp}
         </Confirm>
       )}

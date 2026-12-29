@@ -68,7 +68,7 @@ export function listNames(names: string[]): string {
 }
 
 /** Whose face and colour a seat has: the computer is always the robot. */
-export const faceOf = (view: GameView, seat: Seat): Seat => (view.players[seat].bot ? 3 : seat)
+export const faceOf = (view: Pick<GameView, 'players'>, seat: Seat): Seat => (view.players[seat].bot ? 3 : seat)
 
 /** The clock as players should see it. One that only stops stalling stays out of sight until it is nearly over. */
 export function useClock({ view, at }: Session) {

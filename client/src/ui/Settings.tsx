@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { TogetherNote } from '../screens/Together.tsx'
 import { CHAOS, CHAOS_INFO, CHOICES, PRESETS, sameSettings, settingsSummary, type ChaosId, type Settings } from '../../../shared/settings.ts'
 import { CHAOS_ICONS, Check } from './Icons.tsx'
 
@@ -48,13 +49,13 @@ export function SettingsPanel({ value, onChange, solo = false }: { value: Settin
     <section className="settings" aria-label="Game settings">
       <fieldset className="presets">
         <legend>Game settings</legend>
-        {PRESETS.map((p) => {
+        {PRESETS.filter((p) => !solo || !p.settings.together).map((p) => {
           const on = sameSettings(p.settings, value)
           return <label key={p.id} className={on ? 'on' : ''}><input type="radio" name={name} checked={on} onChange={() => onChange(p.settings)} /><strong>{p.name}</strong><small>{p.blurb}</small></label>
         })}
       </fieldset>
       {!PRESETS.some((p) => sameSettings(p.settings, value)) && <SettingsTags value={value} />}
-      <details className="fine-tune">
+      {value.together ? <TogetherNote /> : <details className="fine-tune">
         <summary>Change the details</summary>
         <div>
       <Row label="Time per answer" hint={value.time ? (value.lives > 1 ? 'Too slow costs a life' : 'Too slow and you’re out') : 'Only three misses start a timer'} value={value.time} options={times} onChange={(time) => set({ time })} />
@@ -82,7 +83,7 @@ export function SettingsPanel({ value, onChange, solo = false }: { value: Settin
       <Row label="Skips and random letters" hint="How many of each per player" value={value.helps} options={helps} onChange={(n) => set({ helps: n })} />
       <Row label="Unknown answers" hint={!value.prove ? 'Only answers in our database' : solo ? 'You decide whether they count' : 'Prove them and the others decide'} value={value.prove} options={solo ? trust : prove} onChange={(on) => set({ prove: on })} />
         </div>
-      </details>
+      </details>}
     </section>
   )
 }

@@ -63,6 +63,8 @@ export interface Settings {
   chaos: number
   /** The modes that can come up. */
   wheel: ChaosId[]
+  /** Everyone on one side: a shared clock that every answer refills, and nobody loses. */
+  together: boolean
 }
 
 export const CHOICES = {
@@ -73,10 +75,12 @@ export const CHOICES = {
 } as const
 
 /** The rules the game had before there were settings. */
-export const CLASSIC: Settings = { time: 0, speedup: false, lives: 1, helps: 1, prove: true, chaos: 0, wheel: [...CHAOS] }
+export const CLASSIC: Settings = { time: 0, speedup: false, lives: 1, helps: 1, prove: true, chaos: 0, wheel: [...CHAOS], together: false }
+/** The shared clock sets the pace by itself, so everything else is off. */
+export const TOGETHER: Settings = { ...CLASSIC, helps: 0, prove: false, together: true }
 
 export interface Preset {
-  id: 'classic' | 'party' | 'blitz' | 'chaos'
+  id: 'classic' | 'party' | 'blitz' | 'chaos' | 'together'
   name: string
   blurb: string
   settings: Settings
@@ -87,6 +91,7 @@ export const PRESETS: readonly Preset[] = [
   { id: 'party', name: 'Party', blurb: '30 seconds, 3 lives, some chaos', settings: { ...CLASSIC, time: 30, lives: 3, helps: 2, chaos: 3 } },
   { id: 'blitz', name: 'Blitz', blurb: '15 seconds and getting faster', settings: { ...CLASSIC, time: 15, speedup: true, lives: 2, prove: false } },
   { id: 'chaos', name: 'Full chaos', blurb: 'A new rule every round', settings: { ...CLASSIC, time: 20, lives: 3, helps: 2, chaos: 1 } },
+  { id: 'together', name: 'Team up', blurb: 'One clock for everyone, and every answer adds time. How long can your chain get?', settings: TOGETHER },
 ]
 
 export const sameSettings = (a: Settings, b: Settings) => JSON.stringify(cleanSettings(a)) === JSON.stringify(cleanSettings(b))
@@ -94,6 +99,7 @@ export const sameSettings = (a: Settings, b: Settings) => JSON.stringify(cleanSe
 /** Settings from storage or another player's browser, with anything odd replaced. */
 export function cleanSettings(raw: unknown): Settings {
   const given = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof Settings, unknown>>
+  if (given.together === true) return { ...TOGETHER, wheel: [...CHAOS] }
   const pick = (key: keyof typeof CHOICES) => ((CHOICES[key] as readonly unknown[]).includes(given[key]) ? (given[key] as number) : CLASSIC[key])
   const listed = Array.isArray(given.wheel) ? CHAOS.filter((id) => (given.wheel as unknown[]).includes(id)) : []
   return {
@@ -102,11 +108,13 @@ export function cleanSettings(raw: unknown): Settings {
     prove: typeof given.prove === 'boolean' ? given.prove : CLASSIC.prove,
     chaos: pick('chaos'),
     wheel: listed.length ? listed : [...CHAOS],
+    together: false,
   }
 }
 
 /** The settings that differ from the classic rules, in a few words each. */
 export function settingsSummary(s: Settings): string[] {
+  if (s.together) return ['Team up', 'One shared clock', 'Every answer adds time']
   return [
     s.time ? `${s.time} seconds per answer${s.speedup ? ', getting faster' : ''}` : 'No time limit',
     s.lives > 1 && `${s.lives} lives`,

@@ -35,6 +35,9 @@ export const Dice = icon(<><rect x="4" y="4" width="16" height="16" rx="4" /><pa
 export const Flag = icon(<path d="M5 21V4h13l-3 4.500L18 13H5" />)
 export const Shield = icon(<><path d="M12 3 4.500 6v5.500c0 4.500 3 7.800 7.500 9.500 4.500-1.700 7.500-5 7.500-9.500V6L12 3Z" /><path d="m9 12 2.200 2.200L15.200 10" /></>)
 export const Download = icon(<path d="M12 4v11M7 10.500l5 5 5-5M5 20h14" />)
+export const Calendar = icon(<><rect x="3.500" y="5" width="17" height="15.500" rx="3" /><path d="M3.500 10h17M8 2.800v4M16 2.800v4M8.500 15.200l2.300 2.300 4.700-4.700" /></>)
+export const Flame = icon(<path d="M12 21.500c4 0 7-2.700 7-6.700 0-4.300-3.500-6-3.800-10.300-2.300.8-4.200 3-4.200 5.500-1.200-.3-1.900-1.300-2-2.500C6.800 9 5 11.500 5 14.800c0 4 3 6.700 7 6.700Z" />)
+export const Share = icon(<path d="M12 15V3.500M7.500 7.500 12 3l4.500 4.500M5 12.500V19a1.500 1.500 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 19v-6.500" />)
 export const Link = icon(<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700L12 17" />)
 
 const Ball = icon(<><circle cx="12" cy="12" r="9" /><path d="m12 7.500 4 3-1.500 4.700h-5L8 10.500l4-3ZM12 3v4.500M20.500 9.500 16 10.500M17.300 19.200l-2.800-4M6.700 19.200l2.800-4M3.500 9.500l4.500 1" /></>)

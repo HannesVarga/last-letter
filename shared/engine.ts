@@ -37,6 +37,15 @@ export const READ_MS = 7_000
 /** The hidden bomb goes off somewhere between these. */
 export const BOMB_MS = [14_000, 45_000] as const
 export const MAX_ANSWER_LENGTH = 100
+/** On a shared clock: where it starts, a moment to get ready, and what a new letter costs. */
+export const TOGETHER_MS = 60_000
+export const READY_MS = 3_000
+export const LETTER_COST_MS = 10_000
+
+/** Seconds an answer adds to the shared clock. It gets less generous, so every chain ends some time. */
+export function gainOf(answers: number, rare: boolean): number {
+  return Math.max(2, 6 - Math.floor(answers / 10)) + (rare ? 3 : 0)
+}
 
 export interface ChainEntry {
   n: number
@@ -67,6 +76,8 @@ export interface ChainEntry {
   fame?: number
   /** An answer most players would never have thought of. */
   rare?: boolean
+  /** Seconds it added to the shared clock. */
+  gain?: number
 }
 
 export interface PlayerState {
@@ -117,8 +128,9 @@ export interface Proposal extends ProofInput {
 }
 
 export interface Result {
-  winner: Seat
-  /** The last player to be knocked out. */
+  /** Null when everyone played together. */
+  winner: Seat | null
+  /** The last player to be knocked out, or whose turn it was when the shared clock ran out. */
   loser: Seat
   reason: LoseReason
   /** The answer the winner had to give on the loser's letter. */
@@ -140,7 +152,7 @@ export interface GameView {
   current: Category
   mode: Mode
   settings: Settings
-  /** Two to four, by seat. */
+  /** Two to four, by seat; one when playing against the clock. */
   players: PlayerState[]
   turn: Seat
   letter: string | null
@@ -194,7 +206,7 @@ export const SPOTIFY_ARTIST = /^(?:https?:\/\/)?open\.spotify\.com\/(?:intl-[a-z
 
 export interface GameOptions {
   mode: Mode
-  /** Two to four names, in playing order. */
+  /** Two to four names, in playing order. One is enough against the clock. */
   names: string[]
   starter?: Seat
   settings?: Partial<Settings>
@@ -225,6 +237,8 @@ export class Game {
   /** The letters of the last answer. */
   private word = ''
   private readonly first: string | null | undefined
+  /** What was left on the shared clock when this turn began. */
+  private bank = TOGETHER_MS
   private chain: ChainEntry[] = []
   private misses = 0
   private phase: GameView['phase'] = 'play'
@@ -277,7 +291,8 @@ export class Game {
     this.detours = (options.detours ?? []).filter((d) => d.category !== book.category)
     this.now = options.now ?? Date.now
     this.random = options.random ?? Math.random
-    if (options.names.length < MIN_PLAYERS || options.names.length > MAX_PLAYERS) throw new Error('A game needs two to four players.')
+    const fewest = this.settings.together && options.mode === 'solo' ? 1 : MIN_PLAYERS
+    if (options.names.length < fewest || options.names.length > MAX_PLAYERS) throw new Error('A game needs two to four players.')
     this.turn = options.starter ?? 0
     this.id = `${this.now().toString(36)}-${Math.floor(this.random() * 1e9).toString(36)}`
     this.first = options.first
@@ -343,6 +358,7 @@ export class Game {
       return OK
     }
     if (action.type === 'give-up') {
+      if (this.settings.together && this.standing.length > 1) return no('You’re in this together. Take a new letter instead.')
       // On your own turn, giving up is about the letter; otherwise it is about the game.
       if (seat === this.turn && this.phase === 'spin' && player.lives > 1) return no('Wait for the wheel to stop.')
       if (seat === this.turn && this.phase !== 'spin') this.fail('gave-up')
@@ -387,6 +403,7 @@ export class Game {
     this.tick()
     // Walking away does not undo a letter that was already lost.
     if (this.over || this.players[seat].out) return
+    if (this.settings.together) return this.walkOut(seat)
     const lost = this.backup?.seat === seat
     if (!lost) this.missed.delete(seat)
     this.knockOut(seat, lost ? this.backup!.reason : 'left')
@@ -545,7 +562,7 @@ export class Game {
     this.misses++
     const limited = this.endsAt !== null && !this.quiet
     // A bomb, or a clock with less time than that, is threat enough.
-    const tight = this.bombAt !== null || (this.endsAt !== null && this.endsAt! - this.now() <= COUNTDOWN_MS)
+    const tight = this.settings.together || this.bombAt !== null || (this.endsAt !== null && this.endsAt! - this.now() <= COUNTDOWN_MS)
     if (!tight && this.misses === MISSES_BEFORE_TIMER) {
       this.endsAt = this.now() + COUNTDOWN_MS
       this.total = COUNTDOWN_MS
@@ -714,17 +731,20 @@ export class Game {
 
   private randomLetter(): Reply {
     const me = this.players[this.turn]
-    if (me.letters < 1) return no('You have no random letters left.')
+    const { together } = this.settings
+    if (!together && me.letters < 1) return no('You have no random letters left.')
+    if (together && this.endsAt! - this.now() <= LETTER_COST_MS) return no(`A new letter costs ${LETTER_COST_MS / 1000} seconds, and you don’t have them.`)
     if (!this.letter) return no('You can start with any letter.')
     if (this.backup) return no('You have to back up this very letter.')
     const next = this.rollLetter(this.letter)
     if (!next) return no('No other letter has answers left.')
-    me.letters--
+    if (together) this.endsAt! -= LETTER_COST_MS
+    else me.letters--
     this.letter = next
     this.tried.clear()
     this.fallen = []
     this.attempt = null
-    this.say('info', this.rule?.id === 'fog' ? 'Here is your new letter' : `New letter: ${next}`)
+    this.say('info', this.rule?.id === 'fog' ? 'Here is your new letter' : `New letter: ${next}${together ? `. That took ${LETTER_COST_MS / 1000} seconds` : ''}`)
     return OK
   }
 
@@ -822,6 +842,10 @@ export class Game {
     this.usedIds.add(answer.id)
     this.usedKeys.add(this.mark(keyOf(text)))
     this.usedFamilies.add(family(answer))
+    if (this.settings.together) {
+      entry.gain = gainOf(this.chain.length, !!entry.rare)
+      this.bank = Math.min(this.bank, Math.max(0, this.endsAt! - this.now())) + entry.gain * 1000
+    }
     this.chain = [...this.chain, entry]
     if (this.backup) return this.finishBackup(text)
     this.letter = last
@@ -837,7 +861,7 @@ export class Game {
       this.beginTurn()
     } else this.passTurn()
     const faster = this.settings.speedup && !this.rule?.seconds && this.phase === 'play' && this.seconds > 0 && this.seconds < before
-    const more = again ? '. Now one more' : entry.rare ? '! That’s a deep cut' : faster ? `! The clock is down to ${this.seconds} seconds` : ''
+    const more = again ? '. Now one more' : entry.gain ? `!${entry.rare ? ' A deep cut:' : ''} +${entry.gain} seconds` : entry.rare ? '! That’s a deep cut' : faster ? `! The clock is down to ${this.seconds} seconds` : ''
     // With the lights out, repeating the answer would spoil the fun.
     if (this.rule?.id === 'fog') this.say('good', rerolled ? 'Correct, but nothing is left on that letter. Look at the new one' : 'Correct!')
     else this.say('good', rerolled ? `Nothing left on ${last}, so the next letter is ${rerolled}${this.source}` : extra.corrected ? `Corrected to ${text}${more}` : `${text}${more || '!'}`)
@@ -884,6 +908,12 @@ export class Game {
   private beginTurn() {
     this.phase = 'play'
     this.startedAt = this.now()
+    if (this.settings.together) {
+      // The ring starts full again whenever the clock holds more than it did at first.
+      this.total = Math.max(TOGETHER_MS, this.bank)
+      this.endsAt = this.startedAt + this.bank + (this.chain.length ? 0 : READY_MS)
+      return
+    }
     const { seconds } = this
     this.quiet = !seconds && this.mode === 'online' && this.rule?.id !== 'bomb'
     this.total = this.quiet ? IDLE_MS : seconds * 1000
@@ -893,7 +923,8 @@ export class Game {
 
   private passTurn() {
     const others = this.standing.filter((seat) => seat !== this.turn)
-    this.turn = this.rule?.id === 'roulette' ? this.pick(others) : (others.find((seat) => seat > this.turn) ?? others[0])
+    // Against the clock there is nobody else.
+    if (others.length) this.turn = this.rule?.id === 'roulette' ? this.pick(others) : (others.find((seat) => seat > this.turn) ?? others[0])
     this.clear()
     // When a player leaves while the wheel turns, it keeps turning for the next one.
     if (this.phase === 'spin') return
@@ -961,6 +992,7 @@ export class Game {
     const seat = this.turn
     const player = this.players[seat]
     this.remember(seat)
+    if (this.settings.together) return this.finish({ winner: null, loser: seat, reason })
     if (reason === 'bomb') {
       if (player.lives <= 1) return this.knockOut(seat, reason)
       player.lives--
@@ -1042,6 +1074,26 @@ export class Game {
     this.missed.set(seat, { seat, letter, answers: answers.map(({ name, meta }) => ({ text: name, ...(meta.by ? { by: meta.by } : {}) })) })
   }
 
+  private finish(result: Result) {
+    this.backup = null
+    this.clear()
+    this.bombAt = null
+    this.phase = 'over'
+    this.result = result
+  }
+
+  /** Someone leaves a team, and the others carry on with what is left on the clock. */
+  private walkOut(seat: Seat) {
+    const player = this.players[seat]
+    player.out = { place: this.standing.length, reason: 'left' }
+    if (!this.standing.length) return this.finish({ winner: null, loser: seat, reason: 'left' })
+    if (seat === this.turn) {
+      this.bank = Math.max(0, this.endsAt! - this.now())
+      this.passTurn()
+    }
+    this.say('info', `${player.name} left. Keep the chain going!`)
+  }
+
   /** The last player standing wins. With two players, that ends the game at once. */
   private knockOut(seat: Seat, reason: LoseReason) {
     const player = this.players[seat]
@@ -1049,12 +1101,7 @@ export class Game {
     player.lives = 0
     const [winner, ...others] = this.standing
     if (!others.length) {
-      this.backup = null
-      this.clear()
-      this.bombAt = null
-      this.phase = 'over'
-      this.result = { winner, loser: seat, reason }
-      return
+      return this.finish({ winner, loser: seat, reason })
     }
     const what = `${player.name} ${HOW[reason]} and is out`
     if (seat !== this.turn) {

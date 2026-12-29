@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
+import { CATEGORY_INFO } from '../../../shared/categories.ts'
+import { categoryOf, dayOf } from '../../../shared/daily.ts'
 import { pastGames } from '../lib/history.ts'
+import { dailyResult, dailyStats } from '../lib/scores.ts'
 import { Linked } from '../ui/bits.tsx'
-import { Arrow, Clock, Globe, Monitor, Robot, Sparkle } from '../ui/Icons.tsx'
+import { Arrow, Calendar, Clock, Flame, Globe, Monitor, Robot, Sparkle } from '../ui/Icons.tsx'
 
 const CHAINS = [
   ['Andrea Pirlo', 'Omar Rekik', 'Kanté', 'Erling Haaland'],
@@ -28,7 +31,32 @@ function ChainDemo() {
   )
 }
 
-export function Home({ onOnline, onLocal, onSolo, onHistory }: { onOnline: () => void; onLocal: () => void; onSolo: () => void; onHistory: () => void }) {
+interface Props {
+  onOnline: () => void
+  onLocal: () => void
+  onSolo: () => void
+  onDaily: () => void
+  onHistory: () => void
+}
+
+/** Today's challenge, and whether it still waits for you. */
+function DailyCard({ onClick }: { onClick: () => void }) {
+  const [day] = useState(dayOf)
+  const done = dailyResult(day)
+  const { streak } = dailyStats(day)
+  return (
+    <button type="button" className="mode mode-daily" onClick={onClick}>
+      <Calendar size={52} />
+      <span>
+        <strong>Daily{streak > 1 && <b className="streak" title={`${streak} days in a row`}><Flame size={17} fill="currentColor" />{streak}</b>}</strong>
+        <small>{done ? `${done.chain.length} in a row today` : `Today: ${CATEGORY_INFO[categoryOf(day)].label.toLowerCase()}`}</small>
+      </span>
+      <Arrow size={30} className="go" />
+    </button>
+  )
+}
+
+export function Home({ onOnline, onLocal, onSolo, onDaily, onHistory }: Props) {
   const [played] = useState(() => pastGames().length)
   return (
     <main className="home">
@@ -44,8 +72,9 @@ export function Home({ onOnline, onLocal, onSolo, onHistory }: { onOnline: () =>
           <Monitor size={52} /><span><strong>Same screen</strong><small>Take turns on one device</small></span><Arrow size={30} className="go" />
         </button>
         <button type="button" className="mode mode-solo" onClick={onSolo}>
-          <Robot size={52} /><span><strong>Solo</strong><small>Beat the computer</small></span><Arrow size={30} className="go" />
+          <Robot size={52} /><span><strong>Solo</strong><small>Beat the computer or the clock</small></span><Arrow size={30} className="go" />
         </button>
+        <DailyCard onClick={onDaily} />
       </div>
       <button type="button" className="button quiet" onClick={onHistory}><Clock size={20} /> Game history{played > 0 && <b className="count">{played}</b>}</button>
     </main>

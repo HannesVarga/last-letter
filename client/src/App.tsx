@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { WATCHING, type Seat } from '../../shared/engine.ts'
 import { cleanCode } from '../../shared/protocol.ts'
 import { record } from './lib/history.ts'
+import { saveBest } from './lib/scores.ts'
 import type { Session } from './lib/session.ts'
 import { buzz, isMuted, setMuted, sound } from './lib/sound.ts'
-import { loadTheme, saveTheme } from './lib/store.ts'
+import { loadTheme, save, saveTheme } from './lib/store.ts'
 import { useLocalGame } from './lib/useLocalGame.ts'
 import { useOnline } from './lib/useOnline.ts'
+import { Daily } from './screens/Daily.tsx'
 import { GameOver } from './screens/GameOver.tsx'
 import { GameScreen } from './screens/GameScreen.tsx'
 import { Home } from './screens/Home.tsx'
@@ -21,6 +23,7 @@ import { Exit, Help, Moon, SoundOff, SoundOn, Sun } from './ui/Icons.tsx'
 function useGameEvents(session: Session | null) {
   const before = useRef<{ id: string; answers: number; over: boolean; out: number; lost: boolean; lives: number; bomb: boolean } | null>(null)
   const view = session?.view
+  const daily = session?.daily
   const you = session?.you ?? null
   useEffect(() => {
     if (!view) return void (before.current = null)
@@ -31,7 +34,10 @@ function useGameEvents(session: Session | null) {
     }
     const last = before.current
     before.current = now
-    if (now.over && you !== WATCHING) record(view)
+    if (now.over && you !== WATCHING) {
+      saveBest(view)
+      record(view, daily?.day)
+    }
     if (last?.id !== now.id) return
     if (last.bomb && now.lives < last.lives && (!now.bomb || view.result?.reason === 'bomb')) sound('boom')
     if (now.lost && !last.lost) sound('lose')
@@ -71,7 +77,10 @@ function useTurnSignal(session: Session | null, online: boolean) {
 }
 
 /** What happens to a game when this player walks away from it. */
-function leaving({ view, you }: Session): string {
+function leaving({ view, you, daily }: Session): string {
+  const { length } = view.chain
+  if (daily) return `You only get one try a day, so your result will be ${length === 1 ? '1 answer' : `${length} answers`}.`
+  if (view.settings.together) return view.mode === 'online' && view.players.filter((p) => !p.out).length > 1 ? 'The others carry on with the chain.' : 'This chain won’t count for your record.'
   const standing = view.players.filter((p) => !p.out)
   if (typeof you === 'number' && !view.players[you].out) {
     // In a bigger online game, the others play on.
@@ -83,7 +92,7 @@ function leaving({ view, you }: Session): string {
 
 export function App() {
   const [invite, setInvite] = useState(() => cleanCode(new URLSearchParams(location.search).get('room')))
-  const [screen, setScreen] = useState<'home' | 'local' | 'solo' | 'online'>(() => (invite ? 'online' : 'home'))
+  const [screen, setScreen] = useState<'home' | 'local' | 'solo' | 'online' | 'daily'>(() => (invite ? 'online' : 'home'))
   const [popup, setPopup] = useState<'help' | 'history' | 'leave' | null>(null)
   const [theme, setTheme] = useState(loadTheme)
   const [quiet, setQuiet] = useState(isMuted)
@@ -145,14 +154,16 @@ export function App() {
 
   let content
   if (online.resuming && !room) content = <main className="setup"><h1>Getting you back in…</h1></main>
-  else if (session) {
+  // Its result stays there all day, so it is not a game over like the others.
+  else if (session && !(session.daily && !active)) {
     content = active
       ? <GameScreen key={session.view.id} session={session} lost={!!room && online.lost} away={room?.away ?? []} />
       : <GameOver session={session} onAgain={again} rematch={rematch} onHistory={() => setPopup('history')} onHome={goHome} onNewGame={() => { if (room) void online.lobby(); else local.stop() }} />
   } else if (room) content = <Lobby room={room} online={online} onLeave={goHome} />
+  else if (screen === 'daily') content = <Daily onStart={local.start} onHome={goHome} onPractice={() => { save('level', 'clock'); local.stop(); setScreen('solo') }} />
   else if (screen === 'local' || screen === 'solo') content = <LocalSetup key={screen} solo={screen === 'solo'} onBack={goHome} onStart={local.start} />
   else if (screen === 'online' || online.message) content = <OnlineEntry online={online} invite={invite} onBack={() => { online.leave(); goHome() }} />
-  else content = <Home onOnline={() => setScreen('online')} onLocal={() => setScreen('local')} onSolo={() => setScreen('solo')} onHistory={() => setPopup('history')} />
+  else content = <Home onOnline={() => setScreen('online')} onLocal={() => setScreen('local')} onSolo={() => setScreen('solo')} onDaily={() => setScreen('daily')} onHistory={() => setPopup('history')} />
 
   return (
     <>

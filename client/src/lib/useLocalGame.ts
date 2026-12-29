@@ -3,8 +3,10 @@ import { Bot, BOTS, type BotMove } from '../../../shared/bot.ts'
 import { Game, type Action, type Level, type Reply, type Seat } from '../../../shared/engine.ts'
 import { SURPRISE, type Category, type Choice } from '../../../shared/pack.ts'
 import type { Settings } from '../../../shared/settings.ts'
+import { dailyGame } from '../../../shared/daily.ts'
 import { getBook, getDetours, getSurprise } from './packs.ts'
-import type { Session } from './session.ts'
+import { saveDaily } from './scores.ts'
+import type { DailyInfo, Session } from './session.ts'
 
 export interface LocalSetupChoice {
   category: Choice
@@ -12,6 +14,8 @@ export interface LocalSetupChoice {
   settings: Settings
   /** Play alone against the computer. */
   bot?: Level
+  /** The daily challenge, which has its own dice. */
+  daily?: DailyInfo
 }
 
 /** The computer always sits opposite. */
@@ -24,7 +28,7 @@ export function useLocalGame() {
   const game = useRef<Game | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const bot = useRef<{ player: Bot; doing: string; timers: ReturnType<typeof setTimeout>[] } | null>(null)
-  const [state, setState] = useState<Pick<Session, 'view' | 'at' | 'you' | 'wins'> | null>(null)
+  const [state, setState] = useState<Pick<Session, 'view' | 'at' | 'you' | 'wins' | 'daily'> | null>(null)
   const [typing, setTyping] = useState(false)
   const last = useRef<{ setup: LocalSetupChoice; starter: number; category: Category; wins: number[]; counted: boolean } | null>(null)
 
@@ -32,13 +36,16 @@ export function useLocalGame() {
     clearTimeout(timer.current)
     const g = game.current
     if (!g || !last.current) return setState(null)
-    const you = bot.current ? 0 : null
+    const { daily, names } = last.current.setup
+    const you = bot.current || names.length === 1 ? 0 : null
     const view = g.view(you)
+    // Saved after every answer, because there is only one try.
+    if (daily) saveDaily({ day: daily.day, category: view.category, chain: view.chain, rivals: daily.rivals, end: view.result && { reason: view.result.reason, letter: view.letter, missed: view.missed } })
     if (view.result && !last.current.counted) {
       last.current.counted = true
       last.current.wins = last.current.wins.map((n, seat) => n + Number(seat === view.result!.winner))
     }
-    setState({ view, at: performance.now(), you, wins: last.current.wins })
+    setState({ view, at: performance.now(), you, wins: last.current.wins, daily })
     if (g.nextDeadline !== null) {
       timer.current = setTimeout(() => { g.tick(); publish() }, Math.max(0, g.nextDeadline - Date.now()) + 5)
     }
@@ -77,7 +84,7 @@ export function useLocalGame() {
     last.current = { setup, starter, category: book.category, wins: before?.setup === setup ? before.wins : names.map(() => 0), counted: false }
     bot.current?.timers.forEach(clearTimeout)
     bot.current = level ? { player: new Bot(BOT_SEAT, level), doing: '', timers: [] } : null
-    game.current = new Game(book, { mode: level ? 'solo' : 'local', names, settings, detours, starter: starter as Seat, bots: level ? [null, level] : undefined })
+    game.current = setup.daily ? dailyGame(book, setup.daily.day, names[0]) : new Game(book, { mode: names.length === 1 || level ? 'solo' : 'local', names, settings, detours, starter: starter as Seat, bots: level ? [null, level] : undefined })
     publish()
   }, [publish])
 

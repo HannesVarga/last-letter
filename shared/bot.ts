@@ -1,6 +1,6 @@
 import type { AnswerBook, Answer, Special } from './answers.ts'
 import { lettersOf } from './answers.ts'
-import { specialOf, type Action, type Game, type GameView, type Level, type Seat } from './engine.ts'
+import { LETTER_COST_MS, specialOf, type Action, type Game, type GameView, type Level, type Seat } from './engine.ts'
 
 interface Skill {
   name: string
@@ -58,7 +58,9 @@ export class Bot {
     this.turn = turn
     const [fast, slow] = this.skill.pace
     // Leaves some of a short clock unused, and never waits for a bomb.
-    const limit = view.rule?.id === 'bomb' ? 4_000 : (view.timer?.left ?? Infinity) * 0.8
+    const { together } = view.settings
+    // On a shared clock it thinks as long as it needs, or it would never run out of time.
+    const limit = together ? Infinity : view.rule?.id === 'bomb' ? 4_000 : (view.timer?.left ?? Infinity) * 0.8
     const wait = Math.min(limit, (fast + this.random() * (slow - fast)) * 1_000)
     const answer = this.refused.size < 6 ? this.think(game, view) : null
     if (answer) {
@@ -66,6 +68,10 @@ export class Bot {
       return { wait, action: { type: 'submit', text: answer.name } }
     }
     const me = view.players[this.seat]
+    if (together && view.timer!.left > LETTER_COST_MS + wait && !this.refused.has('random')) {
+      this.refused.add('random')
+      return { wait, action: { type: 'random' } }
+    }
     for (const [type, left] of [['random', me.letters], ['skip', me.skips]] as const) {
       // A random letter is refused when no other letter has answers left.
       if (!view.letter || view.backup || !left || this.refused.has(type)) continue

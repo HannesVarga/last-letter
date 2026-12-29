@@ -1,4 +1,4 @@
-import type { Action, GameView, Reply, Seat, WATCHING } from '../../../shared/engine.ts'
+import type { Action, GameView, Level, Reply, Seat, WATCHING } from '../../../shared/engine.ts'
 
 export interface Reaction {
   id: number
@@ -6,6 +6,11 @@ export interface Reaction {
   /** Their seat in the game, or null for someone who is watching. */
   seat: Seat | null
   emoji: string
+}
+
+export interface DailyInfo {
+  day: number
+  rivals: Record<Level, number>
 }
 
 /** A game as the interface sees it, whether it runs here or on the server. */
@@ -22,6 +27,8 @@ export interface Session {
   wins: number[]
   /** Someone else is typing. */
   typing: boolean
+  /** Set in the daily challenge: which day, and how far the computers got. */
+  daily?: DailyInfo
   /** Online only. */
   reactions?: { list: Reaction[]; send: (reaction: number) => void }
 }

@@ -1,7 +1,7 @@
 {
   "name": "Last Letter",
   "short_name": "Last Letter",
-  "description": "A word chain game for two to four players.",
+  "description": "A word chain game for one to four players.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#181733",

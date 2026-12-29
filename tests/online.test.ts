@@ -173,12 +173,13 @@ describe('rooms', () => {
 })
 
 describe('bigger rooms', () => {
-  async function table(names: string[]) {
+  async function table(names: string[], settings?: unknown) {
     const players = names.map(() => new Client())
     const made = await players[0].create(names[0])
     assert.ok(made.ok)
     for (let i = 1; i < names.length; i++) assert.ok((await players[i].join(made.ticket.code, names[i])).ok)
     await players[0].pick('countries')
+    if (settings) await players[0].set(settings)
     assert.deepEqual(await players[0].start(), { ok: true })
     for (const p of players) await p.until(() => p.room?.game)
     return { players, code: made.ticket.code }
@@ -226,6 +227,25 @@ describe('bigger rooms', () => {
     await b.until(() => b.room.away.includes(2))
     await b.until(() => b.room.abandonedBy === 'Cy')
     assert.equal(b.room.game, null, 'nobody was beaten, so there is no winner')
+  })
+
+  test('a team shares one clock, carries on when someone leaves, and nobody wins', async () => {
+    const { players: [a, b, c] } = await table(['Ada', 'Bo', 'Cy'], { together: true })
+    await b.until(() => b.room.game!.settings.together)
+    assert.ok(b.room.game!.timer!.left > 55_000)
+    assert.equal((await a.act({ type: 'give-up' })).ok, false)
+    await a.act({ type: 'submit', text: 'Sweden' })
+    await c.until(() => c.room.game!.turn === 1)
+    assert.equal(c.room.game!.chain[0].gain, 6)
+    b.socket.emit('leave')
+    await a.until(() => a.room.game!.turn === 2)
+    c.socket.emit('leave')
+    await a.until(() => a.room.game!.turn === 0)
+    assert.equal(a.room.game!.result, null, 'one player can finish the chain')
+    assert.equal((await a.act({ type: 'give-up' })).ok, true)
+    await a.until(() => a.room.game!.result)
+    assert.equal(a.room.game!.result!.winner, null)
+    assert.deepEqual(a.room.wins, [0])
   })
 
   test('a win counts when someone was beaten before the last one left', async () => {

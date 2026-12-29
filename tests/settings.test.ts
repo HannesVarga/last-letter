@@ -21,7 +21,7 @@ describe('settings', () => {
     assert.deepEqual(cleanSettings(null), CLASSIC)
     assert.deepEqual(cleanSettings({ time: 3, lives: '2', helps: -1, chaos: 99, prove: 'no', wheel: ['nonsense'] }), CLASSIC)
     assert.equal(cleanSettings({ speedup: true }).speedup, false, 'needs a time limit')
-    assert.deepEqual(cleanSettings({ time: 30, speedup: true, lives: 3, helps: 0, chaos: 2, prove: false, wheel: ['dip', 'bomb', 'bomb'] }), { time: 30, speedup: true, lives: 3, helps: 0, chaos: 2, prove: false, wheel: ['bomb', 'dip'] })
+    assert.deepEqual(cleanSettings({ time: 30, speedup: true, lives: 3, helps: 0, chaos: 2, prove: false, wheel: ['dip', 'bomb', 'bomb'] }), { time: 30, speedup: true, lives: 3, helps: 0, chaos: 2, prove: false, wheel: ['bomb', 'dip'], together: false })
     assert.deepEqual(settingsSummary(CLASSIC), ['No time limit'])
   })
 
