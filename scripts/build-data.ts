@@ -207,6 +207,8 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
   },
 
   async games() {
+    // Made to shock or to spread hate. Nobody should have to see these on the table.
+    const hateful = new Set(["Custer's Revenge", 'RapeLay', 'Battle Raper', 'Ethnic Cleansing', 'KZ Manager', 'Muslim Massacre', 'Super Columbine Massacre RPG!'])
     const where = '?p wdt:P31/wdt:P279* ?t . VALUES ?t { wd:Q7889 wd:Q7058673 } ?p wikibase:sitelinks ?s FILTER(?s >= 4)'
     const [d, released] = await Promise.all([
       describe('games', where, CORE_LANGS, 10),
@@ -217,7 +219,7 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     const titles = new Set<string>()
     for (const [id, fame] of bestFirst(d.fame)) {
       const name = d.label.get(id)
-      if (!usable(name) || !firstLetter(name)) continue
+      if (!usable(name) || !firstLetter(name) || hateful.has(name)) continue
       // The first Tomb Raider, its reboot and the series share a name, so they are one answer.
       if (titles.has(keyOf(name))) continue
       titles.add(keyOf(name))
@@ -240,13 +242,15 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     const not = classes({ school: 'Q2385804', sportsClub: 'Q847017', sportsOrganization: 'Q4438121', sportsLeague: 'Q623109', hotel: 'Q27686', skyscraper: 'Q11303', stadium: 'Q483110', mall: 'Q11315', airport: 'Q1248784', powerStation: 'Q159719', agency: 'Q327333', researchInstitute: 'Q31855', hospital: 'Q16917', museum: 'Q33506', library: 'Q7075', theatre: 'Q24354', theatreCompany: 'Q742421', internationalOrganization: 'Q484652', learnedSociety: 'Q955824', wikimedia: 'Q14827288', wikipedia: 'Q10876391' })
     // YouTube and WhatsApp are filed as websites and services. Curated titles are those filed as nothing useful at all.
     const where = `{ VALUES ?t { wd:Q431289 wd:Q4830453 } ?p wdt:P31/wdt:P279* ?t ; wikibase:sitelinks ?s FILTER(?s >= 8) } UNION { VALUES ?t { ${classes({ website: 'Q35127', socialNetwork: 'Q3220391', onlineService: 'Q19967801' })} } ?p wdt:P31/wdt:P279* ?t ; wikibase:sitelinks ?s FILTER(?s >= 60) } UNION { VALUES ?t { ${curated.titles.map((n) => `${JSON.stringify(n)}@en`).join(' ')} } ?w schema:name ?t ; schema:isPartOf <https://en.wikipedia.org/> ; schema:about ?p . ?p wikibase:sitelinks ?s }`
-    const [d, others, from, { ids, names }] = await Promise.all([
+    const [d, others, wrong, from, { ids, names }] = await Promise.all([
       describe('brands', where, CORE_LANGS, 20),
       sparql('brands-not', `SELECT DISTINCT ?p WHERE { { VALUES ?n { ${not} } ?p wdt:P31/wdt:P279* ?n ; wikibase:sitelinks ?s FILTER(?s >= 8) MINUS { ?p wdt:P31 wd:Q431289 } } UNION { ?p wdt:P31/wdt:P279* wd:Q196600 ; wikibase:sitelinks ?s FILTER(?s >= 8) } }`),
+      // Russian hamlets are filed under a kind of farm, and cartels are businesses of a sort.
+      sparql('brands-wrong', `SELECT DISTINCT ?p WHERE { VALUES ?n { ${classes({ settlement: 'Q486972', criminals: 'Q1788992' })} } ?p wdt:P31/wdt:P279* ?n ; wikibase:sitelinks ?s FILTER(?s >= 8) VALUES ?t { wd:Q431289 wd:Q4830453 } ?p wdt:P31/wdt:P279* ?t }`),
       sparql('brands-country', `SELECT DISTINCT ?p ?c WHERE { ${where} ?p wdt:P17|wdt:P495 ?c }`),
       countryItems(),
     ])
-    const skip = new Set(others.map(([id]) => id))
+    const skip = new Set([...others, ...wrong].map(([id]) => id))
     const unwanted = new Set(curated.not)
     const pinned = new Set(curated.titles)
     const countries = group(from)
@@ -255,10 +259,11 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     const seen = new Set<string>()
     for (const [id, fame] of bestFirst(d.fame)) {
       const label = d.label.get(id)
-      if (!usable(label) || (skip.has(id) && !pinned.has(label)) || /\bWiki|^Project:/.test(label)) continue
+      if (!usable(label) || (skip.has(id) && !pinned.has(label)) || /\bWiki|^Project:|\bCartel\b|\bOblast\b/.test(label)) continue
       const all = [label, ...(d.other.get(id) ?? []), ...(d.alt.get(id) ?? [])].filter(isLatin)
       const plain = all.map(withoutLegalForm).filter((n) => n !== null)
-      const name = curated.names[label] ?? everydayName(label, [...(d.other.get(id) ?? []), ...(d.alt.get(id) ?? [])].filter(isLatin), seen)
+      const found = curated.names[label] ?? everydayName(label, [...(d.other.get(id) ?? []), ...(d.alt.get(id) ?? [])].filter(isLatin), seen)
+      const name = found && withoutNotes(found)
       // "stapler" and "record label" are kinds of things. Names have capitals, if only in some languages.
       if (!name || !firstLetter(name) || unwanted.has(name) || seen.has(keyOf(name))) continue
       seen.add(keyOf(name))
@@ -310,11 +315,11 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     const seen = new Set<string>()
     const entries: PackEntry[] = []
     for (const { id, name: given, fame, aliases } of found.sort((a, b) => b.fame - a.fame)) {
-      const name = curated.names[given.toLowerCase()] ?? given
+      const name = withoutNotes(curated.names[given.toLowerCase()] ?? given)
       const key = name.toLowerCase()
       if (!usable(name) || !firstLetter(name) || skip.has(key) || seen.has(keyOf(name))) continue
       seen.add(keyOf(name))
-      entries.push(entry(id, titleCase(tidy(name)), fame, aliasList(name, [...(curated.add[key] ?? []), given, ...aliases].filter(isLatin).map(titleCase), 22)))
+      entries.push(entry(id, titleCase(tidy(name)), fame, aliasList(name, [...(curated.add[key] ?? []), given, ...aliases].filter((n) => isLatin(n) && !SLUR.test(n)).map((n) => titleCase(withoutNotes(n))), 22)))
     }
     return entries
   },
@@ -342,9 +347,9 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     const seen = new Set<string>()
     const entries: PackEntry[] = []
     for (const [id, fame] of bestFirst(d.fame)) {
-      const name = d.label.get(id)
+      const name = d.label.get(id)?.replace(/^City of (?=.* Municipality$)|( Metropolitan)? Municipality$| [Dd]istrict$/g, '')
       const code = country.get(id)?.map((c) => codeOf.get(c)).find((c) => !!c)
-      if (skip.has(id) || !usable(name) || !firstLetter(name) || !code || seen.has(keyOf(name))) continue
+      if (skip.has(id) || !usable(name) || /( Province| County| County Borough| Castle| Region of .*| camp)$/.test(name) || !firstLetter(name) || !code || seen.has(keyOf(name))) continue
       seen.add(keyOf(name))
       const other = [...(d.other.get(id) ?? []).filter(notCode), ...(d.alt.get(id) ?? []).filter((n) => keyOf(n).length > 3)].filter((n) => isLatin(n) && !n.includes(','))
       entries.push(entry(id, tidy(name), fame, aliasList(name, other, 14), { c: code, by: names.get(code)! }))
@@ -420,6 +425,11 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     return entries
   },
 }
+
+/** "Titanosaur(s)", "Moritz (beer)" and 'Hybodus ("humped Tooth")' without the notes. Some of those are cut off, so the end may be missing. */
+const withoutNotes = (name: string) => tidy(name.replace(/\(s\)/g, '').replace(/ \([^()"]*\)(?= \S)/g, '').replace(/\s+[({[].*$/, '').replace(/^"(.*)"$/, '$1')) || name
+/** Old common names that nobody should be shown. */
+const SLUR = /nigger/i
 
 const SMALL_WORDS = new Set(['of', 'the', 'and', 'or', 'in', 'de', 'la', 'du', 'des', 'der', "o'", 'à'])
 /** "giant panda" → "Giant Panda", like the names in every other category. */
