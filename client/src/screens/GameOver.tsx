@@ -7,6 +7,7 @@ import { Confetti } from '../ui/Confetti.tsx'
 import { faceOf, listNames, Reactions } from '../ui/bits.tsx'
 import { Clock, Sparkle } from '../ui/Icons.tsx'
 import { Chain, Highlights, Missed } from './Recap.tsx'
+import { NewTrophies } from './Trophies.tsx'
 import { TogetherOver } from './Together.tsx'
 
 export const WHY: Record<LoseReason, string> = { timeout: 'ran out of time', 'gave-up': 'gave up', left: 'left the game', bomb: 'was holding the bomb' }
@@ -63,6 +64,7 @@ function Verdict({ session, onAgain, rematch, onNewGame, onHistory, onHome, winn
             {beaten.map((p) => <li key={p.seat}><b>{p.place}</b><Avatar seat={p.seat} /><strong>{p.name}</strong><small>{WHY[p.reason]}</small></li>)}
           </ol>
         )}
+        <NewTrophies game={view.id} />
         <Missed missed={view.missed} name={view.missed?.seat === you ? 'You' : view.players[view.missed?.seat ?? loser].name} />
         <Score session={session} />
         <Highlights view={view} />

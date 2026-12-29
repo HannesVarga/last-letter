@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { WATCHING, type Seat } from '../../shared/engine.ts'
 import { cleanCode } from '../../shared/protocol.ts'
 import { record } from './lib/history.ts'
+import { award } from './lib/trophies.ts'
 import { saveBest } from './lib/scores.ts'
 import type { Session } from './lib/session.ts'
 import { buzz, isMuted, setMuted, sound } from './lib/sound.ts'
@@ -15,6 +16,7 @@ import { Home } from './screens/Home.tsx'
 import { HistoryPopup, HowToPlay } from './screens/Info.tsx'
 import { LocalSetup } from './screens/LocalSetup.tsx'
 import { Lobby, OnlineEntry } from './screens/OnlineSetup.tsx'
+import { TrophiesPopup } from './screens/Trophies.tsx'
 import { Logo } from './ui/bits.tsx'
 import { Confirm } from './ui/Dialog.tsx'
 import { Exit, Help, Moon, SoundOff, SoundOn, Sun } from './ui/Icons.tsx'
@@ -37,6 +39,7 @@ function useGameEvents(session: Session | null) {
     if (now.over && you !== WATCHING) {
       saveBest(view)
       record(view, daily?.day)
+      award(view, you, daily)
     }
     if (last?.id !== now.id) return
     if (last.bomb && now.lives < last.lives && (!now.bomb || view.result?.reason === 'bomb')) sound('boom')
@@ -93,7 +96,7 @@ function leaving({ view, you, daily }: Session): string {
 export function App() {
   const [invite, setInvite] = useState(() => cleanCode(new URLSearchParams(location.search).get('room')))
   const [screen, setScreen] = useState<'home' | 'local' | 'solo' | 'online' | 'daily'>(() => (invite ? 'online' : 'home'))
-  const [popup, setPopup] = useState<'help' | 'history' | 'leave' | null>(null)
+  const [popup, setPopup] = useState<'help' | 'history' | 'trophies' | 'leave' | null>(null)
   const [theme, setTheme] = useState(loadTheme)
   const [quiet, setQuiet] = useState(isMuted)
   const local = useLocalGame()
@@ -163,7 +166,7 @@ export function App() {
   else if (screen === 'daily') content = <Daily onStart={local.start} onHome={goHome} onPractice={() => { save('level', 'clock'); local.stop(); setScreen('solo') }} />
   else if (screen === 'local' || screen === 'solo') content = <LocalSetup key={screen} solo={screen === 'solo'} onBack={goHome} onStart={local.start} />
   else if (screen === 'online' || online.message) content = <OnlineEntry online={online} invite={invite} onBack={() => { online.leave(); goHome() }} />
-  else content = <Home onOnline={() => setScreen('online')} onLocal={() => setScreen('local')} onSolo={() => setScreen('solo')} onDaily={() => setScreen('daily')} onHistory={() => setPopup('history')} />
+  else content = <Home onOnline={() => setScreen('online')} onLocal={() => setScreen('local')} onSolo={() => setScreen('solo')} onDaily={() => setScreen('daily')} onHistory={() => setPopup('history')} onTrophies={() => setPopup('trophies')} />
 
   return (
     <>
@@ -179,6 +182,7 @@ export function App() {
       {content}
       {popup === 'help' && <HowToPlay onClose={() => setPopup(null)} />}
       {popup === 'history' && <HistoryPopup onClose={() => setPopup(null)} />}
+      {popup === 'trophies' && <TrophiesPopup onClose={() => setPopup(null)} />}
       {popup === 'leave' && active && (
         <Confirm title="Leave this game?" yes="Leave game" no="Keep playing" onNo={() => setPopup(null)} onYes={goHome}>
           {leaving(session)}

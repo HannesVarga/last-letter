@@ -11,6 +11,7 @@ import { Confetti } from '../ui/Confetti.tsx'
 import { Clock, Sparkle } from '../ui/Icons.tsx'
 import type { OverProps } from './GameOver.tsx'
 import { Chain, Highlights, Missed } from './Recap.tsx'
+import { NewTrophies } from './Trophies.tsx'
 
 /** How the shared clock works, where the other game settings would be. */
 export function TogetherNote({ category, size }: { category?: Choice; size?: number }) {
@@ -81,6 +82,7 @@ export function TogetherOver({ session, onAgain, rematch, onNewGame, onHistory, 
         {record
           ? <p className="wants">{alone ? 'Your' : 'A'} new record in {label.toLowerCase()}!</p>
           : best.n > 0 && <p className="hint">{alone ? 'Your record' : `The record for ${['', '', 'two', 'three', 'four'][view.players.length]}`} is {best.n}.</p>}
+        <NewTrophies game={view.id} />
         <Missed missed={view.missed} name={alone || loser === you ? 'You' : view.players[loser].name} />
         <Highlights view={view} />
         {rematch && rematch.names.length > 0 && <p className="wants" role="status">{listNames(rematch.names)} {rematch.names.length > 1 ? 'want' : 'wants'} another go!</p>}

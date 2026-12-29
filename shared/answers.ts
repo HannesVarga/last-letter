@@ -62,9 +62,9 @@ const FAME: Record<Category, { familiar: number; rare: number }> = {
   capitals: { familiar: 0, rare: 0 },
   artists: { familiar: 3_300_000, rare: 700_000 },
   games: { familiar: 15, rare: 8 },
-  brands: { familiar: 25, rare: 14 },
-  animals: { familiar: 40, rare: 25 },
-  cities: { familiar: 60, rare: 35 },
+  brands: { familiar: 25, rare: 16 },
+  animals: { familiar: 40, rare: 35 },
+  cities: { familiar: 60, rare: 50 },
 }
 /** Short words are one letter away from something too easily, unless that something is famous. */
 const LONG_ENOUGH = 7

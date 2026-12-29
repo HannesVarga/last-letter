@@ -41,8 +41,12 @@ const commons = (name: string): Artwork => ({
 
 interface Item { image?: string; logo?: string; imdb?: string; article?: string }
 
+/** Made for dark backgrounds, so invisible on the white card that logos are shown on. */
+const FOR_DARK = /(^|[^a-z])(white|inverted|negative|reversed)([^a-z]|$)/i
+
 /** Old logos are listed too, usually with the years they were in use. */
-function currentLogo(claims: any[] = []): string | undefined {
+export function currentLogo(all: any[] = []): string | undefined {
+  const claims = all.filter((c) => c.mainsnak?.datavalue && !FOR_DARK.test(c.mainsnak.datavalue.value))
   const since = (c: any): string => c.qualifiers?.P580?.[0]?.datavalue?.value?.time ?? ''
   const now = claims.filter((c) => c.rank !== 'deprecated' && !c.qualifiers?.P582).sort((a, b) => Number(b.rank === 'preferred') - Number(a.rank === 'preferred') || since(b).localeCompare(since(a)))
   return (now[0] ?? claims[0])?.mainsnak?.datavalue?.value

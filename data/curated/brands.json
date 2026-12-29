@@ -1,0 +1,39 @@
+{
+  "titles": [
+    "Peugeot",
+    "Oreo",
+    "PayPal",
+    "TikTok",
+    "Instagram",
+    "WhatsApp",
+    "YouTube",
+    "Snapchat",
+    "Lay's",
+    "Zara (retailer)",
+    "Barbie"
+  ],
+  "names": {
+    "X": "Twitter",
+    "The Walt Disney Company": "Disney",
+    "The North Face, Inc.": "The North Face"
+  },
+  "add": {
+    "H. J. Heinz": [
+      "Heinz"
+    ],
+    "Hewlett-Packard": [
+      "HP"
+    ],
+    "Twitter": [
+      "X"
+    ],
+    "Disney": [
+      "Walt Disney"
+    ]
+  },
+  "not": [
+    "Polandball",
+    "Nupedia.com",
+    "Virtual International Authority File"
+  ]
+}

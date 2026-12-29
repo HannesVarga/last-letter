@@ -20,8 +20,8 @@ const expected: Partial<Record<Category, [string, string, string?][]>> = {
   countries: [['Sverige', 'Sverige', 'Sweden'], ['Ivory Coast', 'Ivory Coast'], ['Holland', 'Holland', 'Netherlands'], ['Taiwan', 'Taiwan'], ['Çad', 'Çad', 'Chad']],
   capitals: [['Amsterdam', 'Amsterdam'], ['Köpenhamn', 'Köpenhamn', 'Copenhagen'], ['Yaren', 'Yaren'], ['La Paz', 'La Paz'], ['Kiev', 'Kiev', 'Kyiv'], ['Rom', 'Rom', 'Rome']],
   games: [['GTA V', 'GTA V', 'Grand Theft Auto V'], ['Pokemon Go', 'Pokémon Go'], ['Witcher 3', 'Witcher 3', 'The Witcher 3: Wild Hunt']],
-  brands: [['H&M', 'H&M'], ['Loreal', "L'Oréal"], ['North Face', 'North Face', 'The North Face']],
-  animals: [['giant panda', 'Giant Panda'], ['T-Rex', 'T. rex', 'Tyrannosaurus rex']],
+  brands: [['H&M', 'H&M'], ['Loreal', "L'Oréal"], ['Toyota', 'Toyota'], ['Apple', 'Apple'], ['North Face', 'North Face', 'The North Face']],
+  animals: [['giant panda', 'Giant Panda'], ['T-Rex', 'T-Rex', 'Tyrannosaurus']],
   cities: [['Göteborg', 'Göteborg', 'Gothenburg'], ['Sao Paulo', 'São Paulo'], ['München', 'München', 'Munich']],
   artists: [['Robyn', 'Robyn'], ['Beatles', 'Beatles', 'The Beatles'], ['Beyonce', 'Beyoncé'], ['Kent', 'Kent']],
 }

@@ -527,6 +527,21 @@ section.entry { grid-template-rows: auto 1fr auto; }
 .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .confetti i { position: absolute; top: -22px; width: 11px; height: 17px; border: 2px solid var(--ink); border-radius: 4px; animation: fall 3s cubic-bezier(0.3, 0.1, 0.7, 1) both; }
 
+/* Trophies ------------------------------------------------------------- */
+.trophies { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+.trophies li, .new-trophies li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 3px solid transparent; border-radius: 16px; background: var(--panel-2); text-align: left; }
+.trophies li > svg, .new-trophies li > svg { flex: none; }
+.trophies li:not(.got) > svg { opacity: 0.45; }
+.trophies .got, .new-trophies li { border-color: var(--line); background: var(--orange); color: var(--ink); }
+.trophies .got small, .new-trophies small { color: inherit; }
+.trophies strong, .trophies small, .new-trophies strong, .new-trophies small { display: block; line-height: 1.3; }
+.trophies div { flex: 1; min-width: 0; }
+.trophies .when { margin-top: 2px; font-weight: 700; }
+.trophies progress { display: block; width: 100%; height: 10px; margin-top: 6px; accent-color: var(--purple); }
+.new-trophies { margin: 14px 0; }
+.new-trophies h2 { margin-bottom: 8px; font-size: 1rem; }
+.new-trophies ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
 /* Motion --------------------------------------------------------------- */
 @keyframes twinkle { 50% { transform: scale(0.72) rotate(18deg); opacity: 0.75; } }
 @keyframes bob { 50% { transform: translateY(-5px); } }

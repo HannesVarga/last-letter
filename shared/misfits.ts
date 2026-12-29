@@ -22,4 +22,11 @@ export const MISFITS: Partial<Record<Category, ReadonlySet<string>>> = {
   ]),
   movies: new Set(['Go, Dog. Go!', 'Bad Cat', 'As Aventuras de Gui & Estopa', 'Eurovision Song Contest']),
   artists: new Set(['Grand Theft Auto VI', 'The Walt Disney Company', 'Barack Obama', 'Donald Trump']),
+  // Tiny places that a few keen writers have described in a hundred languages.
+  cities: new Set(['Kurów', 'Uetersen', 'Šiprage', 'Osasco', 'Trojany', 'Monte Águila', 'Końskowola', 'Łobez', 'Bochotnica', 'Đồng Hới']),
+  brands: new Set([
+    'Pornhub', 'XVideos', 'XNXX', 'XHamster', 'xHamster', 'OnlyFans', 'Playboy', 'RedTube', 'YouPorn', 'MediaWiki', 'Donkervoort', 'Creative Commons', 'Wayback Machine', 'East India Company',
+    'Dutch East India Company', 'Oxford English Dictionary', 'Voice of America', 'TV Azteca', 'Televisa',
+  ]),
+  games: new Set(['Duolingo', 'AlphaGo', 'Chess.com', 'Second Life', 'Mario']),
 }

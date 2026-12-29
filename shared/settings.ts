@@ -2,7 +2,7 @@ import { CATEGORY_INFO } from './categories.ts'
 import type { Category } from './pack.ts'
 
 /** Categories small enough to have at hand when the wheel sends players on a detour. */
-export const DETOURS: Category[] = ['countries', 'capitals']
+export const DETOURS: Category[] = ['countries', 'capitals', 'animals']
 
 /** Every mode on the chaos wheel, in wheel order. */
 export const CHAOS = ['bomb', 'long', 'rewind', 'jackpot', 'rush', 'fog', 'ban', 'detour', 'double', 'short', 'roulette', 'second', 'dip'] as const
@@ -28,7 +28,7 @@ export const CHAOS_INFO: Record<ChaosId, { name: string; blurb: string }> = {
   rush: { name: 'Rush hour', blurb: 'The clock is cut in half, or set to 10 seconds if there was none.' },
   fog: { name: 'Lights out', blurb: 'The last answer and its letter vanish after a few seconds. Remember them.' },
   ban: { name: 'Forbidden letter', blurb: 'One letter may not appear anywhere in an answer.' },
-  detour: { name: 'Detour', blurb: 'The category switches to countries or capital cities.' },
+  detour: { name: 'Detour', blurb: 'The category switches to countries, capital cities or animals.' },
   double: { name: 'Double trouble', blurb: 'Every turn takes two answers in a row.' },
   short: { name: 'Keep it short', blurb: 'Only short answers count.' },
   roulette: { name: 'Who’s next?', blurb: 'A random player goes next after every turn. Needs three players.' },

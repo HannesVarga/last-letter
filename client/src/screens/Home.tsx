@@ -4,8 +4,9 @@ import { categoryOf, dayOf } from '../../../shared/daily.ts'
 import { CATEGORIES } from '../../../shared/pack.ts'
 import { pastGames } from '../lib/history.ts'
 import { dailyResult, dailyStats } from '../lib/scores.ts'
+import { shelf } from '../lib/trophies.ts'
 import { Linked } from '../ui/bits.tsx'
-import { Arrow, Calendar, Clock, Flame, Globe, Monitor, Robot, Sparkle } from '../ui/Icons.tsx'
+import { Arrow, Calendar, Clock, Flame, Globe, Monitor, Robot, Sparkle, Cup } from '../ui/Icons.tsx'
 
 const CHAINS = [
   ['Andrea Pirlo', 'Omar Rekik', 'Kanté', 'Erling Haaland'],
@@ -38,6 +39,7 @@ interface Props {
   onSolo: () => void
   onDaily: () => void
   onHistory: () => void
+  onTrophies: () => void
 }
 
 /** Today's challenge, and whether it still waits for you. */
@@ -57,8 +59,9 @@ function DailyCard({ onClick }: { onClick: () => void }) {
   )
 }
 
-export function Home({ onOnline, onLocal, onSolo, onDaily, onHistory }: Props) {
+export function Home({ onOnline, onLocal, onSolo, onDaily, onHistory, onTrophies }: Props) {
   const [played] = useState(() => pastGames().length)
+  const [trophies] = useState(() => Object.keys(shelf().got).length)
   return (
     <main className="home">
       <Sparkle className="h1" /><Sparkle className="h2" /><Sparkle className="h3" />
@@ -77,7 +80,10 @@ export function Home({ onOnline, onLocal, onSolo, onDaily, onHistory }: Props) {
         </button>
         <DailyCard onClick={onDaily} />
       </div>
-      <button type="button" className="button quiet" onClick={onHistory}><Clock size={20} /> Game history{played > 0 && <b className="count">{played}</b>}</button>
+      <div className="row center">
+        <button type="button" className="button quiet" onClick={onHistory}><Clock size={20} /> Game history{played > 0 && <b className="count">{played}</b>}</button>
+        <button type="button" className="button quiet" onClick={onTrophies}><Cup size={20} /> Trophies{trophies > 0 && <b className="count">{trophies}</b>}</button>
+      </div>
     </main>
   )
 }

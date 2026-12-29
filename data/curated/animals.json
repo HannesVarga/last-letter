@@ -1,4 +1,184 @@
 {
-  "add": {},
-  "not": []
+  "titles": [
+    "Dog",
+    "Cat",
+    "Cattle",
+    "Horse",
+    "Chicken",
+    "Mule",
+    "Hinny",
+    "Sheep",
+    "Goat",
+    "Pig",
+    "Donkey",
+    "Goldfish",
+    "Ferret",
+    "Guinea pig",
+    "Seabird",
+    "Bird",
+    "Fish",
+    "Insect",
+    "Dinosaur",
+    "Monkey",
+    "Whale",
+    "Dolphin",
+    "Butterfly",
+    "Moth",
+    "Worm",
+    "Snake",
+    "Lizard",
+    "Shrimp",
+    "Snail",
+    "Slug",
+    "Liger",
+    "Kangaroo",
+    "Jackal",
+    "Coral",
+    "Piranha",
+    "Wallaby",
+    "Badger",
+    "Clam",
+    "Macaw",
+    "Newt",
+    "Mite",
+    "Mockingbird",
+    "Wētā",
+    "Ground sloth",
+    "Sea snake",
+    "Parakeet",
+    "Armadillo",
+    "Crab",
+    "Vole",
+    "Limpet",
+    "Bandicoot",
+    "Shearwater",
+    "Giant tortoise",
+    "Cuscus",
+    "Petrel",
+    "Planarian",
+    "Tahr",
+    "Duck",
+    "Gerbil",
+    "Antelope",
+    "Rabbit",
+    "Mouse",
+    "Porcupine",
+    "Toad",
+    "Salmon",
+    "Crow",
+    "Mole (animal)",
+    "Quail",
+    "Seal (animal)",
+    "Sardine",
+    "Mink",
+    "Sparrow",
+    "Fox",
+    "Raven",
+    "Panther"
+  ],
+  "names": {
+    "pigeons and doves": "Pigeon",
+    "coccinellidae": "Ladybug",
+    "corvus": "Crow",
+    "gazella": "Gazelle",
+    "phoenicopterus": "Flamingo",
+    "true cricket": "Cricket",
+    "pinniped": "Seal",
+    "old world sparrow": "Sparrow",
+    "horse and deer flies": "Horsefly",
+    "sea snakes": "Sea Snake",
+    "wasps": "Wasp"
+  },
+  "add": {
+    "dog": [
+      "Puppy",
+      "Hound"
+    ],
+    "cat": [
+      "Kitten",
+      "Tomcat"
+    ],
+    "sheep": [
+      "Lamb",
+      "Ram",
+      "Ewe"
+    ],
+    "chicken": [
+      "Hen",
+      "Rooster",
+      "Chick",
+      "Cockerel"
+    ],
+    "cattle": [
+      "Cow",
+      "Bull",
+      "Calf",
+      "Ox"
+    ],
+    "horse": [
+      "Foal",
+      "Mare",
+      "Stallion",
+      "Pony"
+    ],
+    "butterfly": [
+      "Caterpillar"
+    ],
+    "gull": [
+      "Seagull"
+    ],
+    "goat": [
+      "Billy Goat",
+      "Kid"
+    ],
+    "pig": [
+      "Piglet",
+      "Sow",
+      "Hog"
+    ],
+    "deer": [
+      "Fawn",
+      "Stag",
+      "Doe"
+    ],
+    "tyrannosaurus": [
+      "T-Rex",
+      "T. rex",
+      "Tyrannosaurus Rex"
+    ],
+    "pigeon": [
+      "Dove"
+    ],
+    "ladybug": [
+      "Ladybird"
+    ],
+    "siamese": [
+      "Siamese Cat"
+    ],
+    "moose": [
+      "Älg"
+    ],
+    "leopard": [
+      "Black Panther",
+      "Panther"
+    ],
+    "mongolian gerbil": [
+      "Gerbil"
+    ]
+  },
+  "not": [
+    "don hugo",
+    "herbivore",
+    "carnivore",
+    "omnivore",
+    "pan",
+    "true crabs",
+    "rabbits and hares",
+    "butterflies and moths",
+    "weasel family",
+    "big cats",
+    "caveman",
+    "modern human",
+    "mus"
+  ]
 }

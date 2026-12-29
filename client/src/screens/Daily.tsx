@@ -11,6 +11,8 @@ import { Avatar } from '../ui/Avatars.tsx'
 import { Confetti } from '../ui/Confetti.tsx'
 import { Back, CATEGORY_ICONS, Check, Flame, Share, Sparkle } from '../ui/Icons.tsx'
 import { Chain, Highlights, Missed } from './Recap.tsx'
+import { NewTrophies } from './Trophies.tsx'
+import { gameKey } from '../lib/trophies.ts'
 
 /** "5 h 12 min", kept up to date. */
 export function useCountdown(): string {
@@ -95,6 +97,7 @@ function Result({ result, onHome, onPractice }: { result: DailyResult; onHome: (
         <div className="row center"><ShareButton result={result} /></div>
         <p className="hint">The next challenge starts in {next}.</p>
         <Stats day={day} />
+        <NewTrophies game={gameKey('', day)} />
         <Missed missed={end?.missed ?? null} name="You" />
         <Highlights view={{ chain, players: YOU }} />
         <div className="row center">

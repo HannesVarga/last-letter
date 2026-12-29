@@ -73,6 +73,8 @@ function entry(id: string, name: string, fame: number, aliases: string[] = [], m
   return aliases.length ? [id, name, fame, aliases] : [id, name, fame]
 }
 
+const bestFirst = (fame: Map<string, number>) => [...fame].sort((a, b) => b[1] - a[1])
+
 /** Keeps short names such as Rom (Rome in Swedish) but not codes and abbreviations such as ITA, qat or Lon. */
 const notCode = (name: string) => keyOf(name).length > 3 || /^\p{Lu}\p{Ll}{2}$/u.test(name)
 const usable = (name: string | undefined): name is string => !!name && name.length <= 90 && isLatin(name)
@@ -213,9 +215,11 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     const years = single(released)
     const entries: PackEntry[] = []
     const titles = new Set<string>()
-    for (const [id, fame] of d.fame) {
+    for (const [id, fame] of bestFirst(d.fame)) {
       const name = d.label.get(id)
       if (!usable(name) || !firstLetter(name)) continue
+      // The first Tomb Raider, its reboot and the series share a name, so they are one answer.
+      if (titles.has(keyOf(name))) continue
       titles.add(keyOf(name))
       const y = years.get(id)
       entries.push(entry(id, tidy(name), fame, aliasList(name, [...(d.alt.get(id) ?? []), ...(d.other.get(id) ?? [])].filter(isLatin), 10), y ? { y } : {}))
@@ -231,39 +235,51 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
   },
 
   async brands() {
-    // Universities, clubs and grand hotels are often filed as businesses too.
-    const not = classes({ school: 'Q2385804', sportsClub: 'Q847017', sportsOrganization: 'Q4438121', sportsLeague: 'Q623109', building: 'Q41176', agency: 'Q327333', researchInstitute: 'Q31855', hospital: 'Q16917', museum: 'Q33506', library: 'Q7075', theatre: 'Q24354', theatreCompany: 'Q742421' })
-    const where = 'VALUES ?t { wd:Q431289 wd:Q4830453 } ?p wdt:P31/wdt:P279* ?t ; wikibase:sitelinks ?s FILTER(?s >= 8)'
+    const curated: { titles: string[]; names: Record<string, string>; add: Record<string, string[]>; not: string[] } = JSON.parse(await readFile('data/curated/brands.json', 'utf8'))
+    // Universities, clubs and grand hotels are often filed as businesses too. "Building" would be too much: every chain of shops is one.
+    const not = classes({ school: 'Q2385804', sportsClub: 'Q847017', sportsOrganization: 'Q4438121', sportsLeague: 'Q623109', hotel: 'Q27686', skyscraper: 'Q11303', stadium: 'Q483110', mall: 'Q11315', airport: 'Q1248784', powerStation: 'Q159719', agency: 'Q327333', researchInstitute: 'Q31855', hospital: 'Q16917', museum: 'Q33506', library: 'Q7075', theatre: 'Q24354', theatreCompany: 'Q742421', internationalOrganization: 'Q484652', learnedSociety: 'Q955824', wikimedia: 'Q14827288', wikipedia: 'Q10876391' })
+    // YouTube and WhatsApp are filed as websites and services. Curated titles are those filed as nothing useful at all.
+    const where = `{ VALUES ?t { wd:Q431289 wd:Q4830453 } ?p wdt:P31/wdt:P279* ?t ; wikibase:sitelinks ?s FILTER(?s >= 8) } UNION { VALUES ?t { ${classes({ website: 'Q35127', socialNetwork: 'Q3220391', onlineService: 'Q19967801' })} } ?p wdt:P31/wdt:P279* ?t ; wikibase:sitelinks ?s FILTER(?s >= 60) } UNION { VALUES ?t { ${curated.titles.map((n) => `${JSON.stringify(n)}@en`).join(' ')} } ?w schema:name ?t ; schema:isPartOf <https://en.wikipedia.org/> ; schema:about ?p . ?p wikibase:sitelinks ?s }`
     const [d, others, from, { ids, names }] = await Promise.all([
-      describe('brands', where, CORE_LANGS, 30),
-      sparql('brands-not', `SELECT DISTINCT ?p WHERE { VALUES ?n { ${not} } ?p wdt:P31/wdt:P279* ?n ; wikibase:sitelinks ?s FILTER(?s >= 8) MINUS { ?p wdt:P31 wd:Q431289 } }`),
+      describe('brands', where, CORE_LANGS, 20),
+      sparql('brands-not', `SELECT DISTINCT ?p WHERE { { VALUES ?n { ${not} } ?p wdt:P31/wdt:P279* ?n ; wikibase:sitelinks ?s FILTER(?s >= 8) MINUS { ?p wdt:P31 wd:Q431289 } } UNION { ?p wdt:P31/wdt:P279* wd:Q196600 ; wikibase:sitelinks ?s FILTER(?s >= 8) } }`),
       sparql('brands-country', `SELECT DISTINCT ?p ?c WHERE { ${where} ?p wdt:P17|wdt:P495 ?c }`),
       countryItems(),
     ])
     const skip = new Set(others.map(([id]) => id))
+    const unwanted = new Set(curated.not)
+    const pinned = new Set(curated.titles)
     const countries = group(from)
+    const codeOf = new Map([...ids].map(([code, id]) => [id, code]))
     const entries: PackEntry[] = []
-    for (const [id, fame] of d.fame) {
-      const name = d.label.get(id)
-      if (skip.has(id) || !usable(name) || !firstLetter(name)) continue
-      const all = [name, ...(d.alt.get(id) ?? []), ...(d.other.get(id) ?? [])].filter(isLatin)
+    const seen = new Set<string>()
+    for (const [id, fame] of bestFirst(d.fame)) {
+      const label = d.label.get(id)
+      if (!usable(label) || (skip.has(id) && !pinned.has(label)) || /\bWiki|^Project:/.test(label)) continue
+      const all = [label, ...(d.other.get(id) ?? []), ...(d.alt.get(id) ?? [])].filter(isLatin)
       const plain = all.map(withoutLegalForm).filter((n) => n !== null)
-      const code = [...ids].find(([, item]) => countries.get(id)?.[0] === item)?.[0]
-      entries.push(entry(id, tidy(name), fame, aliasList(name, [...plain, ...all.slice(1)], 10), code ? { c: code, by: names.get(code)! } : {}))
+      const name = curated.names[label] ?? everydayName(label, [...(d.other.get(id) ?? []), ...(d.alt.get(id) ?? [])].filter(isLatin), seen)
+      // "stapler" and "record label" are kinds of things. Names have capitals, if only in some languages.
+      if (!name || !firstLetter(name) || unwanted.has(name) || seen.has(keyOf(name))) continue
+      seen.add(keyOf(name))
+      const code = countries.get(id)?.map((c) => codeOf.get(c)).find((c) => !!c)
+      entries.push(entry(id, name, fame, aliasList(name, [...(curated.add[name] ?? []), ...plain, ...all], 14), code ? { c: code, by: names.get(code)! } : {}))
     }
     return entries
   },
 
   async animals() {
-    const taxa = '?p wdt:P31 wd:Q16521 ; wikibase:sitelinks ?s FILTER(?s >= 15)'
+    const taxa = '?p wdt:P225 ?sci ; wikibase:sitelinks ?s FILTER(?s >= 15)'
+    const curated: { titles: string[]; names: Record<string, string>; add: Record<string, string[]>; not: string[] } = JSON.parse(await readFile('data/curated/animals.json', 'utf8'))
     // Dog and cow are words rather than species, and breeds are neither.
-    const words = `{ VALUES ?t { ${classes({ knownByCommonName: 'Q55983715', dogBreed: 'Q39367', catBreed: 'Q43577', horseBreed: 'Q1160573' })} } ?p wdt:P31 ?t ; wikibase:sitelinks ?s FILTER(?s >= 5) } UNION { ?p wdt:P279 wd:Q729 ; wikibase:sitelinks ?s FILTER(?s >= 12) }`
-    const curated: { add: Record<string, string[]>; not: string[] } = JSON.parse(await readFile('data/curated/animals.json', 'utf8'))
-    const [living, d, scientific, common, ranks, other] = await Promise.all([
+    const words = `{ VALUES ?t { ${classes({ dogBreed: 'Q39367', catBreed: 'Q43577', horseBreed: 'Q1160573' })} } ?p wdt:P31 ?t ; wikibase:sitelinks ?s FILTER(?s >= 5) } UNION { ?p wdt:P31 wd:Q55983715 ; wdt:P279* wd:Q729 ; wikibase:sitelinks ?s FILTER(?s >= 10) } UNION { ?p wdt:P279 wd:Q729 ; wikibase:sitelinks ?s FILTER(?s >= 12) } UNION { VALUES ?t { ${curated.titles.map((n) => `${JSON.stringify(n)}@en`).join(' ')} } ?w schema:name ?t ; schema:isPartOf <https://en.wikipedia.org/> ; schema:about ?p . ?p wikibase:sitelinks ?s }`
+    const [living, d, scientific, common, titles, ranks, other] = await Promise.all([
       sparql('animals-kingdom', 'SELECT DISTINCT ?p WHERE { ?p wdt:P171+ wd:Q729 ; wikibase:sitelinks ?s FILTER(?s >= 15) }'),
       describe('animals', taxa, CORE_LANGS, 30),
       sparql('animals-scientific', `SELECT DISTINCT ?p ?l WHERE { ${taxa} ?p wdt:P225 ?l }`),
       sparql('animals-common', `SELECT DISTINCT ?p ?l WHERE { ${taxa} ?p wdt:P1843 ?l FILTER(LANG(?l)="en") }`),
+      // Wikidata calls it Rangifer tarandus, Wikipedia calls it Reindeer.
+      sparql('animals-titles', `SELECT DISTINCT ?p ?l WHERE { ${taxa} ?w schema:about ?p ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?l }`),
       sparql('animals-low-ranks', `SELECT DISTINCT ?p WHERE { VALUES ?r { ${classes({ genus: 'Q34740', species: 'Q7432' })} } ${taxa} ?p wdt:P105 ?r }`),
       describe('animal-words', words, CORE_LANGS, 20),
     ])
@@ -271,24 +287,34 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     const everyday = group(common)
     const low = new Set(ranks.map(([id]) => id))
     const skip = new Set(curated.not)
-    const entries: PackEntry[] = []
-    const add = (id: string, name: string | undefined, fame: number, aliases: string[]) => {
-      if (!usable(name) || !firstLetter(name) || skip.has(name.toLowerCase())) return
-      entries.push(entry(id, titleCase(tidy(name)), fame, aliasList(name, [...(curated.add[name.toLowerCase()] ?? []), ...aliases].filter(isLatin).map(titleCase), 14)))
-    }
+    const title = single(titles)
+    const found: { id: string; name: string; fame: number; aliases: string[] }[] = []
     const taken = new Set<string>()
     for (const [id] of living) {
+      const fame = d.fame.get(id)
+      if (fame === undefined) continue
+      taken.add(id)
       const label = d.label.get(id)
       const names = everyday.get(id) ?? []
-      const isLatinName = label === latin.get(id)
+      const isEnglish = (n: string | undefined): n is string => !!n && n !== latin.get(id)
+      const article = title.get(id)?.replace(/ \(.*\)$/, '')
       // Tyrannosaurus has no other name. Arthropoda is not what anyone calls an animal.
-      if (isLatinName && !names.length && !(low.has(id) && d.fame.get(id)! >= 25)) continue
-      taken.add(id)
-      const rest = [...names, ...(d.alt.get(id) ?? []), ...(d.other.get(id) ?? []), ...(isLatinName && label ? [label] : [])]
-      add(id, isLatinName && names.length ? names[0] : label, d.fame.get(id)!, rest)
+      const name = curated.names[latin.get(id)?.toLowerCase() ?? ''] ?? [article, label, ...names].find(isEnglish) ?? (low.has(id) && fame >= 25 ? label : undefined)
+      if (name) found.push({ id, name, fame, aliases: [...(label ? [label] : []), ...(d.other.get(id) ?? []), ...names, ...(d.alt.get(id) ?? [])] })
     }
     for (const [id, fame] of other.fame) {
-      if (!taken.has(id)) add(id, other.label.get(id), fame, [...(other.alt.get(id) ?? []), ...(other.other.get(id) ?? [])])
+      const name = other.label.get(id)
+      if (!taken.has(id) && name) found.push({ id, name, fame, aliases: [...(other.other.get(id) ?? []), ...(other.alt.get(id) ?? [])] })
+    }
+    // A pig is one answer, whether it is the species, the genus or the word.
+    const seen = new Set<string>()
+    const entries: PackEntry[] = []
+    for (const { id, name: given, fame, aliases } of found.sort((a, b) => b.fame - a.fame)) {
+      const name = curated.names[given.toLowerCase()] ?? given
+      const key = name.toLowerCase()
+      if (!usable(name) || !firstLetter(name) || skip.has(key) || seen.has(keyOf(name))) continue
+      seen.add(keyOf(name))
+      entries.push(entry(id, titleCase(tidy(name)), fame, aliasList(name, [...(curated.add[key] ?? []), given, ...aliases].filter(isLatin).map(titleCase), 22)))
     }
     return entries
   },
@@ -300,9 +326,11 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     const big = '{ ?p wdt:P31/wdt:P279* wd:Q515 ; wikibase:sitelinks ?s ; wdt:P1082 ?n FILTER(?n >= 100000 && ?s >= 12) }'
     const places = '{ ?p wdt:P31/wdt:P279* wd:Q486972 ; wikibase:sitelinks ?s FILTER(?s >= 60) }'
     const swedish = '{ ?p wdt:P31 wd:Q12813115 ; wikibase:sitelinks ?s FILTER(?s >= 15) }'
-    const where = `${cities} UNION ${big} UNION ${places} UNION ${swedish}`
+    // Bologna and Seville are only filed as municipalities.
+    const towns = '{ ?p wdt:P31/wdt:P279* wd:Q15284 ; wikibase:sitelinks ?s FILTER(?s >= 100) }'
+    const where = `${cities} UNION ${big} UNION ${places} UNION ${swedish} UNION ${towns}`
     // Districts, provinces and whole metropolitan areas are not cities.
-    const parts = classes({ neighborhood: 'Q123705', district: 'Q149621', tokyoWard: 'Q5327704', japaneseWard: 'Q137773', metropolitanArea: 'Q1907114', province: 'Q10864048', quarter: 'Q2983893', upazila: 'Q620471', country: 'Q6256', state: 'Q3624078' })
+    const parts = classes({ neighborhood: 'Q123705', district: 'Q149621', tokyoWard: 'Q5327704', japaneseWard: 'Q137773', metropolitanArea: 'Q1907114', province: 'Q10864048', quarter: 'Q2983893', upazila: 'Q620471', country: 'Q6256', state: 'Q3624078', lake: 'Q23397' })
     const [d, located, not] = await Promise.all([
       describe('cities', where, TITLE_LANGS, 60),
       sparql('cities-country', `SELECT DISTINCT ?p ?c WHERE { ${where} ?p wdt:P17 ?c }`),
@@ -313,7 +341,7 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     // Of all the Springfields, only the best-known one counts.
     const seen = new Set<string>()
     const entries: PackEntry[] = []
-    for (const [id, fame] of [...d.fame].sort((a, b) => b[1] - a[1])) {
+    for (const [id, fame] of bestFirst(d.fame)) {
       const name = d.label.get(id)
       const code = country.get(id)?.map((c) => codeOf.get(c)).find((c) => !!c)
       if (skip.has(id) || !usable(name) || !firstLetter(name) || !code || seen.has(keyOf(name))) continue
@@ -404,6 +432,21 @@ function withoutLegalForm(name: string): string | null {
   let short = name
   while (LEGAL_FORM.test(short)) short = short.replace(LEGAL_FORM, '')
   return short === name || keyOf(short).length < 2 ? null : short
+}
+
+/**
+ * What people call a company: "Apple" rather than "Apple Inc.", if that is a
+ * name it goes by and no better-known company has it. Null if it is not a name.
+ */
+function everydayName(label: string, others: string[], taken: Set<string>): string | null {
+  const short = withoutLegalForm(label.replace(/^(AB|The|Koninklijke) (?=\S)/, ''))
+  const goesBy = short && others.find((n) => keyOf(n) === keyOf(short))
+  // Three languages agreeing on part of the name is as good.
+  const part = others.find((n) => n.length >= 2 && n.length < label.length && ` ${label} `.includes(` ${n} `) && others.filter((o) => o === n).length >= 3)
+  const name = tidy([goesBy, part].find((n) => !!n && !taken.has(keyOf(n))) || label)
+  if (/\p{Lu}/u.test(name)) return name
+  const written = others.find((n) => keyOf(n) === keyOf(name) && /\p{Lu}/u.test(n))
+  return written ? tidy(written) : null
 }
 
 /** The better of two spellings: Spotify's when Wikidata's is a slip away from it. */

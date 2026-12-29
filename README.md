@@ -9,6 +9,8 @@ A word chain game for one to four players. Name something from the category, and
 - **Solo:** take on the computer at three levels, or the clock.
 - **Daily challenge:** one category and one first letter for everyone, once a day, with scores to beat and a result to share.
 
+Trophies reward things such as beating the best computer, long chains and answers for every letter. They stay on the device.
+
 There are no accounts and no rounds. A game ends when someone has no answer and someone else does. In Team up, you all play for the longest chain instead.
 
 **Categories:** footballers, actors, movies & series, music artists, video games, brands & companies, animals, countries, capital cities, cities.
@@ -44,7 +46,7 @@ The repository has a `Dockerfile` that runs anywhere containers do, and a `rende
 Things to know:
 
 - **Run one instance.** Rooms live in the server's memory, so a second instance would not see them, and a restart ends running games.
-- **Give it 512 MB of memory.** With all six categories loaded it uses about 170 MB. A tenth of a processor core is enough, because `npm run build` compresses and indexes the answers ahead of time.
+- **Give it 512 MB of memory.** With all ten categories loaded it uses about 180 MB. A tenth of a processor core is enough, because `npm run build` compresses and indexes the answers ahead of time.
 - **Free hosting sleeps.** Render's free plan stops the server after 15 minutes without visitors, and the next visit takes about a minute. It can also restart at any time.
 
 Settings are optional and listed in [.env.example](.env.example). The useful one is `TMDB_TOKEN`, a free key that gives better movie posters. It stays on the server.
@@ -98,7 +100,7 @@ The wheel spins at the start and then again and again. Each spin brings a specia
 | Lights out | The last answer and its letter vanish after a few seconds |
 | Rush hour | The clock is cut in half, or set to 10 seconds |
 | Double trouble | Every turn takes two answers |
-| Detour | The category switches to countries or capital cities |
+| Detour | The category switches to countries, capital cities or animals |
 | Almost last | The second-to-last letter is next |
 | Lucky dip | A random letter of the answer is next |
 | Who's next? | A random player goes next (three or four players) |
@@ -121,7 +123,7 @@ Finished games are stored in the browser for seven days and never sent anywhere.
 
 ## Answer database
 
-About 460,000 answers, built by `npm run data` into `data/packs/`:
+About 530,000 answers, built by `npm run data` into `data/packs/`:
 
 | Source | Used for | Terms |
 |---|---|---|
@@ -131,7 +133,7 @@ About 460,000 answers, built by `npm run data` into `data/packs/`:
 
 Downloads are cached in `.cache/`. Add `-- --fresh` for new data, or name a category to rebuild only that one: `npm run data -- actors`. QLever allows a limited amount of query time per hour. The builder waits out short pauses. If it has to give up, run the same command again later and it continues where it stopped.
 
-To add a nickname or fix a country name, edit the files in `data/curated/` and rebuild. Names that are listed in a category but famous for something else are in [shared/misfits.ts](shared/misfits.ts). They still count, but the computer and the "could have said" suggestions skip them.
+To add a nickname, rename an answer or leave one out, edit the files in `data/curated/` and rebuild. `tests/obvious.ts` lists the answers people think of first, and the tests fail if a new category misses one. Names that are listed in a category but famous for something else are in [shared/misfits.ts](shared/misfits.ts). They still count, but the computer and the "could have said" suggestions skip them.
 
 Pictures are not stored. The server looks up an address the first time an answer is played and remembers it, trying Wikimedia Commons, TMDB, TVmaze, Deezer and Wikipedia depending on the category. If there is no picture, the game draws a card.
 
