@@ -13,6 +13,8 @@ const SPECIAL_RE = new RegExp(`[${Object.keys(SPECIAL).join('')}]`, 'g')
 
 /** Lower-cases and removes accents, keeping spaces and punctuation. */
 export function fold(text: string): string {
+  // Most names are plain ASCII, where the slower steps change nothing.
+  if (/^[\x20-\x7e]*$/.test(text)) return text.toLowerCase()
   return text
     .normalize('NFKD')
     .replace(/\p{M}+/gu, '')
@@ -22,6 +24,7 @@ export function fold(text: string): string {
 
 /** The key two spellings share when they count as the same answer. */
 export function keyOf(text: string): string {
+  if (/^[\x20-\x7e]*$/.test(text)) return text.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '')
   return fold(text).replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, '')
 }
 
@@ -29,6 +32,7 @@ const UMLAUT: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ø: 'oe',
 
 /** "Müller" can also be typed "Mueller"; returns that key when it differs. */
 export function umlautKeyOf(text: string): string | null {
+  if (/^[\x20-\x7e]*$/.test(text)) return null
   const lower = text.normalize('NFC').toLowerCase()
   if (!/[äöüøå]/.test(lower)) return null
   return keyOf(lower.replace(/[äöüøå]/g, (c) => UMLAUT[c]))

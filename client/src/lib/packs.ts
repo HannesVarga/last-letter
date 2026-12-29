@@ -34,7 +34,7 @@ async function store(): Promise<Cache | null> {
 
 async function text(category: Category): Promise<string> {
   const m = await manifest()
-  if (!m) throw new Error('You are offline and this category has not been saved on this device yet.')
+  if (!m) throw new Error(navigator.onLine ? 'Can’t reach the game server. If you run the game yourself, check that it is still running.' : 'You are offline and this category has not been saved on this device yet.')
   const url = urlOf(category, m[category].hash)
   const cache = await store()
   const saved = await cache?.match(url)

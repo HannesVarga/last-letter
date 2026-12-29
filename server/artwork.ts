@@ -12,7 +12,7 @@ import type { Category } from '../shared/pack.ts'
 import type { Artwork } from '../shared/protocol.ts'
 import { keyOf } from '../shared/normalize.ts'
 
-const UA = 'LastLetterGame/1.0 (word game; artwork lookup)'
+const UA = 'word-game-server/1.0'
 const TMDB = process.env.TMDB_TOKEN
 const HIT_MS = 30 * 86_400_000
 const MISS_MS = 3 * 86_400_000

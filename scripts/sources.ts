@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 const CACHE = path.resolve('.cache/sources')
-const UA = 'LastLetterGame/1.0 (open-source word game; data build)'
+const UA = 'word-game-data-builder/1.0'
 const PREFIXES = `
 PREFIX wd: <http://www.wikidata.org/entity/>
 PREFIX wdt: <http://www.wikidata.org/prop/direct/>
@@ -61,15 +61,15 @@ async function request(url: string, init: RequestInit, label: string): Promise<R
   }
 }
 
-/** Runs a query on QLever's public Wikidata mirror. Wikidata content is CC0. */
-export async function sparql(label: string, body: string): Promise<string[][]> {
-  const query = PREFIXES + body
+/** Runs a query on QLever's public mirrors of Wikidata and MusicBrainz. Both are CC0. */
+export async function sparql(label: string, body: string, source: 'wikidata' | 'musicbrainz' = 'wikidata'): Promise<string[][]> {
+  const query = (source === 'wikidata' ? PREFIXES : 'PREFIX mb: <https://musicbrainz.org/rdf#>\n') + body
   const hash = createHash('sha1').update(query).digest('hex').slice(0, 12)
   const text = await cached(`${label}-${hash}.tsv`, () =>
     slot(async () => {
       const started = Date.now()
       const res = await request(
-        'https://qlever.dev/api/wikidata',
+        `https://qlever.dev/api/${source}`,
         {
           method: 'POST',
           headers: { 'User-Agent': UA, Accept: 'text/tab-separated-values' },
@@ -103,6 +103,55 @@ export interface Listener {
   spotify: string
   name: string
   listeners: number
+}
+
+/** MusicBrainz ids by Wikidata id, and by `sp:` plus Spotify id. */
+export async function musicbrainzIds(): Promise<Map<string, string[]>> {
+  const rows = await sparql('mb-artists', `SELECT (STRAFTER(STR(?artist), "/artist/") AS ?id) (STRAFTER(?link, "/wiki/") AS ?item) WHERE {
+    ?artist <https://musicbrainz.org/relationship/689870a4-a1e4-4912-b17f-7b2664215698> ?url . ?url mb:url:url ?link }`, 'musicbrainz')
+  const spotify = await sparql('mb-artists-spotify', `SELECT (STRAFTER(STR(?artist), "/artist/") AS ?id) (CONCAT("sp:", STRAFTER(?link, "/artist/")) AS ?item) WHERE {
+    ?artist <https://musicbrainz.org/relationship/769085a1-c2f7-4c24-a532-2375a77693bd> ?url . ?url mb:url:url ?link FILTER(STRSTARTS(?link, "https://open.spotify.com/artist/")) }`, 'musicbrainz')
+  const ids = new Map<string, string[]>()
+  for (const [id, item] of [...rows, ...spotify]) ids.set(item, [...(ids.get(item) ?? []), id])
+  return ids
+}
+
+export interface Track {
+  artist: string
+  title: string
+  /** Number of official editions it appears on, a fair hint of how well known it is. */
+  editions: number
+  /** On an album or EP, rather than only a single. */
+  album: boolean
+  year: string
+}
+
+/** Live, compilation, remix, DJ mix, demo, spoken word, interview, audiobook, audio drama, field recording. */
+const NOT_ORIGINAL = [6, 1, 7, 8, 10, 3, 4, 5, 11, 12].map((n) => `<https://musicbrainz.org/rdf/release_group_secondary_type/${n}>`).join(' ')
+
+/** Songs on the official albums, EPs and singles of these MusicBrainz artists. */
+export async function tracks(label: string, artists: string[]): Promise<Track[]> {
+  const these = `VALUES ?artist { ${artists.map((a) => `<https://musicbrainz.org/artist/${a}>`).join(' ')} }`
+  const short = (v: string, kind: string) => `(STRAFTER(STR(?${v}), "/${kind}/") AS ?${v}Id)`
+  const [rows, credits] = await Promise.all([
+    sparql(label, `SELECT ${short('artist', 'artist')} ${short('by', 'artist-credit')} ?name (COUNT(DISTINCT ?release) AS ?editions) (MIN(?type) AS ?kind) (MIN(?date) AS ?first) WHERE {
+      { SELECT DISTINCT ?artist ?group ?type ?date WHERE { ${these}
+        ?c mb:artist_credit_name:artist ?artist ; mb:artist_credit_name:artist_credit ?credit ; mb:artist_credit_name:position 0 .
+        ?group mb:release_group:artist_credit ?credit ; mb:release_group:type ?type .
+        VALUES ?type { ${[1, 2, 3].map((n) => `<https://musicbrainz.org/rdf/release_group_primary_type/${n}>`).join(' ')} }
+        OPTIONAL { ?group mb:release_group_meta:first_release_date ?date } } }
+      MINUS { VALUES ?other { ${NOT_ORIGINAL} } ?group mb:release_group_secondary_type_join ?other }
+      ?release mb:release:release_group ?group ; mb:release:status <https://musicbrainz.org/rdf/release_status/1> .
+      ?medium mb:medium:release ?release .
+      ?track mb:track:medium ?medium ; mb:track:name ?name ; mb:track:artist_credit ?by .
+    } GROUP BY ?artist ?by ?name`, 'musicbrainz'),
+    // Albums can hold songs by other people. Checking that here is far faster than in the query.
+    sparql(`${label}-credits`, `SELECT DISTINCT ${short('artist', 'artist')} ${short('by', 'artist-credit')} WHERE { ${these} ?c mb:artist_credit_name:artist ?artist ; mb:artist_credit_name:artist_credit ?by }`, 'musicbrainz'),
+  ])
+  const own = new Set(credits.map(([artist, by]) => `${artist} ${by}`))
+  return rows
+    .filter(([artist, by]) => own.has(`${artist} ${by}`))
+    .map(([artist, , title, editions, kind, first]) => ({ artist, title, editions: Number(editions), album: !kind.endsWith('/2'), year: /^\d{4}/.exec(first ?? '')?.[0] ?? '' }))
 }
 
 /**

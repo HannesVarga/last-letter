@@ -57,7 +57,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           <li>If nothing is left on a letter, the game picks a new one.</li>
         </ul>
         <h3>Sources</h3>
-        <p className="hint">Answers come from <a href="https://www.wikidata.org" target="_blank" rel="noreferrer">Wikidata</a>. Listener counts come from <a href="https://kworb.net" target="_blank" rel="noreferrer">kworb.net</a>. Pictures come from Wikimedia, <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer">TVmaze</a>, Deezer, Apple Music and TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        <p className="hint">Answers come from <a href="https://www.wikidata.org" target="_blank" rel="noreferrer">Wikidata</a> and, for album tracks, <a href="https://musicbrainz.org" target="_blank" rel="noreferrer">MusicBrainz</a>. Listener counts come from <a href="https://kworb.net" target="_blank" rel="noreferrer">kworb.net</a>. Pictures come from Wikimedia, <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer">TVmaze</a>, Deezer, Apple Music and TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       </div>
     </Dialog>
   )

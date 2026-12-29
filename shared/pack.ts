@@ -28,5 +28,8 @@ export type PackEntry = [id: string, name: string, fame: number, aliases?: strin
 export interface Pack {
   category: Category
   built: string
-  entries: PackEntry[]
+  /** A plain array, or anything that can produce entries one by one. */
+  entries: { readonly length: number; at(i: number): PackEntry | undefined }
+  /** Songs only: album tracks in the compact form of songlist.ts. */
+  songs?: string[]
 }

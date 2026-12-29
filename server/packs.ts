@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import { brotliCompress, constants, gzip } from 'node:zlib'
 import { AnswerBook } from '../shared/answers.ts'
 import { CATEGORIES, type Category } from '../shared/pack.ts'
+import { PackLines } from './packlines.ts'
 
 const PACKS = path.resolve(import.meta.dirname, '../data/packs')
 /**
@@ -44,10 +45,10 @@ export function loadBook(category: Category): Promise<AnswerBook> {
   if (!book) {
     book = (async () => {
       const made = await ready()
-      const [text, saved] = await Promise.all([readFile(packPath(category), 'utf8'), made ? readFile(readyPath(`${category}.index`)) : null])
+      const [file, saved] = await Promise.all([readFile(packPath(category)), made ? readFile(readyPath(`${category}.index`)) : null])
       // Copied when needed, because number tables must start at a multiple of four bytes.
       const bytes = saved && (saved.byteOffset % 4 ? new Uint8Array(saved) : saved)
-      return new AnswerBook(JSON.parse(text), bytes ? new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4) : undefined)
+      return new AnswerBook(new PackLines(file), bytes ? new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4) : undefined)
     })()
     book.catch(() => books.delete(category))
     books.set(category, book)

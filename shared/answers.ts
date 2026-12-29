@@ -1,6 +1,7 @@
 import { KeyTable } from './keytable.ts'
 import type { Category, Meta, Pack, PackEntry } from './pack.ts'
 import { firstLetter, fold, isLatin, keyOf, umlautKeyOf } from './normalize.ts'
+import { SongList } from './songlist.ts'
 
 export interface Answer {
   id: string
@@ -23,8 +24,16 @@ const SLOTS = 64
 const SURNAME = 63
 const NO_ARTICLE = 62
 const ID = 61
+const SHORT = 60
 /** Ids share the index; no typed answer can contain this character. */
 const idKey = (id: string) => `#${id}`
+
+/** "Swimming Pools (Drank)" can also be played as "Swimming Pools", and "Weird Fishes/Arpeggi" as "Weird Fishes". */
+function shortTitle(name: string): string | null {
+  if (!/[([/]/.test(name)) return null
+  const short = name.replace(/\s*[([][^)\]]*[)\]]\s*/g, ' ').replace(/^(\S+ [^/]*?)\s*\/.*$/, '$1').trim()
+  return short && short !== name ? short : null
+}
 
 /** Players at least this well known can be played by surname alone. */
 const SURNAME_FAME = 18
@@ -45,6 +54,12 @@ export function surnameOf(name: string): string | null {
  * Brazilian striker, but "Müller" is Thomas rather than the lesser-known Müller.
  */
 const OFFICIAL_WEIGHT = 1.8
+
+/** Hides versions of a song that are far less known than the best-known one. */
+const SONG_CONTRAST = 4
+/** Typing "ghost town" means Kanye West's "Ghost Town" before Madonna's "Ghosttown". */
+const EXACT_WEIGHT = 2
+const words = (text: string) => fold(text).replace(/[^\p{L}\p{N}\s]+/gu, '').trim()
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'
 /** Table size, number of keys, and one count per letter. */
@@ -67,7 +82,8 @@ export function* oneEditAway(key: string): Generator<string> {
 export class AnswerBook {
   readonly category: Category
   readonly built: string
-  private readonly entries: PackEntry[]
+  private readonly entries: Pack['entries']
+  private readonly songs: SongList
   private readonly index: KeyTable
   /** Entries by first letter, best known first. */
   private readonly byLetter: Map<string, ArrayLike<number>>
@@ -77,6 +93,7 @@ export class AnswerBook {
     this.category = pack.category
     this.built = pack.built
     this.entries = pack.entries
+    this.songs = new SongList(pack.songs ?? [])
     if (saved) {
       const [capacity, count, ...sizes] = saved.subarray(0, HEADER)
       let at = HEADER
@@ -88,26 +105,32 @@ export class AnswerBook {
     }
     const byLetter = new Map<string, number[]>()
     this.byLetter = byLetter
-    this.index = new KeyTable(pack.entries.length * 3)
+    this.index = new KeyTable(pack.entries.length * 3 + this.songs.length)
     const surnames = this.category === 'footballers'
     const articles = this.category === 'movies' || this.category === 'songs' || this.category === 'artists'
-    this.entries.forEach((e, i) => {
-      const [id, name, fame, aliases] = e
-      this.put(idKey(id), i * SLOTS + ID, i)
+    for (let i = 0; i < this.size; i++) {
+      const e = i < this.entries.length ? this.entries.at(i)! : null
+      const name = e ? e[1] : this.songs.title(i - this.entries.length)
       this.add(name, i, 0)
-      if (aliases) aliases.forEach((a, n) => this.add(a, i, n + 1))
-      if (surnames && fame >= SURNAME_FAME) {
-        const surname = surnameOf(name)
-        if (surname) this.add(surname, i, SURNAME)
-      }
       if (articles && /^the ./i.test(name)) this.add(name.slice(4), i, NO_ARTICLE)
-      if (!this.eligible(e)) return
+      const short = this.category === 'songs' && shortTitle(name)
+      if (short) this.add(short, i, SHORT)
+      if (e) {
+        const [id, , fame, aliases] = e
+        this.put(idKey(id), i * SLOTS + ID, i)
+        if (aliases) aliases.forEach((a, n) => this.add(a, i, n + 1))
+        if (surnames && fame >= SURNAME_FAME) {
+          const surname = surnameOf(name)
+          if (surname) this.add(surname, i, SURNAME)
+        }
+      }
+      if (e && !this.eligible(e)) continue
       const letter = firstLetter(name)
-      if (!letter) return
+      if (!letter) continue
       const list = byLetter.get(letter)
       if (list) list.push(i)
       else byLetter.set(letter, [i])
-    })
+    }
   }
 
   /** The finished index as plain numbers: table sizes, the tables, then entries by letter. */
@@ -125,7 +148,11 @@ export class AnswerBook {
   }
 
   get size(): number {
-    return this.entries.length
+    return this.entries.length + this.songs.length
+  }
+
+  private entry(i: number): PackEntry {
+    return i < this.entries.length ? this.entries.at(i)! : this.songs.at(i - this.entries.length)
   }
 
   private add(text: string, entry: number, slot: number) {
@@ -145,14 +172,15 @@ export class AnswerBook {
   }
 
   private toMatch(ref: number): Match {
-    const e = this.entries[Math.floor(ref / SLOTS)]
+    const e = this.entry(Math.floor(ref / SLOTS))
     const slot = ref % SLOTS
     const [id, name, fame, aliases, meta = {}] = e
     let text = name
     if (slot === SURNAME) text = surnameOf(name)!
     else if (slot === NO_ARTICLE) text = name.slice(4)
+    else if (slot === SHORT) text = shortTitle(name)!
     else if (slot > 0) text = (aliases as string[])[slot - 1]
-    const official = slot <= (meta.t ?? 0)
+    const official = slot <= (meta.t ?? 0) || slot === SHORT
     const weight = this.category === 'artists' ? (meta.ml ?? 0) + fame : fame
     return { answer: { id, name, fame, meta }, text, official, score: (weight + 1) * (official ? OFFICIAL_WEIGHT : 1) }
   }
@@ -163,8 +191,18 @@ export class AnswerBook {
 
   /** Everything the typed text could mean, best known first. */
   lookup(text: string): Match[] {
-    const all = this.matches(keyOf(text))
+    let all = this.matches(keyOf(text))
     if (this.category !== 'movies' && this.category !== 'songs') return all
+    if (this.category === 'songs') {
+      // Hundreds of songs are called "Home", and "Bohemian Rhapsody" has many covers.
+      const artists = new Set<string>()
+      const typed = words(text)
+      all = all.map((m) => (words(m.answer.name) === typed ? { ...m, score: m.score * EXACT_WEIGHT } : m)).sort((a, b) => b.score - a.score)
+      all = all.filter(({ score, answer: { meta } }) => {
+        const by = keyOf(meta.by ?? '')
+        return score * SONG_CONTRAST >= all[0].score && !artists.has(by) && artists.add(by)
+      })
+    }
     // Official titles beat translations, so an obscure film whose French title
     // happens to be the same does not clutter the picker. Better-known titles
     // stay in, so "Matrix" still offers The Matrix.
@@ -195,16 +233,16 @@ export class AnswerBook {
 
   hasUnused(letter: string, blocked: (answer: Answer) => boolean): boolean {
     return Array.prototype.some.call(this.byLetter.get(letter) ?? [], (i: number) => {
-      const [id, name, fame, , meta = {}] = this.entries[i]
+      const [id, name, fame, , meta = {}] = this.entry(i)
       return !blocked({ id, name, fame, meta })
     })
   }
 
   get(id: string): Answer | null {
     const [ref] = this.index.get(idKey(id))
-    if (ref === undefined) return null
-    const i = Math.floor(ref / SLOTS)
-    const [, name, fame, , meta = {}] = this.entries[i]
+    const song = ref === undefined ? this.songs.find(id) : -1
+    if (ref === undefined && song < 0) return null
+    const [, name, fame, , meta = {}] = ref === undefined ? this.songs.at(song) : this.entry(Math.floor(ref / SLOTS))
     return { id, name, fame, meta }
   }
 }

@@ -270,7 +270,7 @@ export class Game {
       if (!free.length) return this.duplicate(startsRight[0])
       if (this.picksOwnAnswer) {
         if (free.length > 1) {
-          this.options = free.slice(0, 8)
+          this.options = free.slice(0, 12)
           this.phase = 'choose'
           this.attempt = null
           return OK
