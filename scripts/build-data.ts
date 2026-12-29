@@ -6,11 +6,12 @@
  *   npm run data -- --fresh   ignore the download cache
  *   npm run data -- actors    rebuild one category
  */
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { CATEGORIES, type Category, type Meta, type PackEntry } from '../shared/pack.ts'
 import { oneEditAway } from '../shared/answers.ts'
 import { firstLetter, isLatin, keyOf, oneScript, sequelInfo, tidy } from '../shared/normalize.ts'
 import { monthlyListeners, sparql } from './sources.ts'
+import { touchUp, writePack } from './touch-up.ts'
 
 const args = process.argv.slice(2)
 if (args.includes('--fresh')) await rm('.cache/sources', { recursive: true, force: true })
@@ -560,11 +561,9 @@ const failures: string[] = []
 await Promise.all(
   (wanted.length ? wanted : CATEGORIES).map(async (category) => {
     try {
-      const entries = (await builders[category]()).map(withoutKind).sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : 1))
-      const lines = entries.map((e) => JSON.stringify(e)).join(',\n')
-      const json = `{"category":"${category}","built":"${built}","entries":[\n${lines}\n]}\n`
-      await writeFile(`data/packs/${category}.json`, json)
-      console.log(`✓ ${category}: ${entries.length} answers, ${(Buffer.byteLength(json) / 1e6).toFixed(1)} MB`)
+      const entries = touchUp(category, (await builders[category]()).map(withoutKind))
+      const bytes = writePack(category, built, entries)
+      console.log(`✓ ${category}: ${entries.length} answers, ${(bytes / 1e6).toFixed(1)} MB`)
     } catch (e) {
       failures.push(category)
       console.error(`✗ ${category}:`, e instanceof Error ? e.message : e)

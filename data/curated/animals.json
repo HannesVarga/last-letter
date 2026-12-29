@@ -96,93 +96,113 @@
     "batomorphi": "Ray"
   },
   "add": {
-    "dog": [
-      "Puppy",
-      "Hound"
-    ],
-    "cat": [
-      "Kitten",
-      "Tomcat"
-    ],
-    "sheep": [
-      "Lamb",
-      "Ram",
-      "Ewe"
-    ],
-    "chicken": [
-      "Hen",
-      "Rooster",
-      "Chick",
-      "Cockerel"
-    ],
-    "cattle": [
-      "Cow",
-      "Bull",
-      "Calf",
-      "Ox"
-    ],
-    "horse": [
-      "Foal",
-      "Mare",
-      "Stallion",
-      "Pony"
-    ],
-    "butterfly": [
-      "Caterpillar"
-    ],
-    "gull": [
-      "Seagull"
-    ],
-    "goat": [
-      "Billy Goat",
-      "Kid"
-    ],
-    "pig": [
-      "Piglet",
-      "Sow",
-      "Hog"
-    ],
-    "deer": [
-      "Fawn",
-      "Stag",
-      "Doe"
-    ],
-    "tyrannosaurus": [
-      "T-Rex",
-      "T. rex",
-      "Tyrannosaurus Rex"
-    ],
-    "pigeon": [
-      "Dove"
-    ],
-    "ladybug": [
-      "Ladybird"
-    ],
-    "siamese": [
-      "Siamese Cat"
-    ],
-    "moose": [
-      "Älg"
-    ],
-    "leopard": [
-      "Black Panther",
-      "Panther"
-    ],
-    "mongolian gerbil": [
-      "Gerbil"
-    ],
-    "newfoundland dog": [
-      "Newfoundland"
-    ],
-    "horned owl": [
-      "Eagle Owl"
-    ],
-    "phasmatodea": [
-      "Stick Insect"
-    ],
-    "sabre-toothed cat": [
-      "Sabre-toothed Tiger"
-    ]
+    "dog": ["Puppy", "Hound", "Valp", "Tik"],
+    "cat": ["Kitten", "Tomcat", "Kattunge"],
+    "sheep": ["Lamb", "Ram", "Ewe", "Får", "Tacka", "Bagge", "Lamm"],
+    "chicken": ["Hen", "Rooster", "Chick", "Cockerel", "Höna", "Tupp", "Kyckling"],
+    "cattle": ["Cow", "Bull", "Calf", "Ox", "Kalv", "Kviga"],
+    "horse": ["Foal", "Mare", "Stallion", "Pony", "Sto", "Hingst", "Föl"],
+    "butterfly": ["Caterpillar", "Fjäril"],
+    "gull": ["Seagull", "Mås"],
+    "goat": ["Billy Goat", "Kid", "Get", "Killing"],
+    "pig": ["Piglet", "Sow", "Hog", "Sugga", "Galt", "Kulting"],
+    "deer": ["Fawn", "Stag", "Doe", "Hjort"],
+    "tyrannosaurus": ["T-Rex", "T. rex", "Tyrannosaurus Rex"],
+    "pigeon": ["Dove", "Duva"],
+    "ladybug": ["Ladybird", "Nyckelpiga"],
+    "siamese": ["Siamese Cat"],
+    "moose": ["Älg"],
+    "leopard": ["Black Panther", "Panther"],
+    "mongolian gerbil": ["Gerbil"],
+    "newfoundland dog": ["Newfoundland"],
+    "horned owl": ["Eagle Owl"],
+    "phasmatodea": ["Stick Insect"],
+    "sabre-toothed cat": ["Sabre-toothed Tiger", "Sabertooth"],
+    "seal": ["Säl"],
+    "bear": ["Björn"],
+    "squirrel": ["Ekorre"],
+    "red fox": ["Räv"],
+    "european badger": ["Grävling"],
+    "badger": ["Grävling"],
+    "beaver": ["Bäver"],
+    "eurasian beaver": ["Bäver"],
+    "eurasian lynx": ["Lo"],
+    "lynx": ["Lo"],
+    "rat": ["Råtta"],
+    "duck": ["Anka", "And"],
+    "swan": ["Svan"],
+    "eagle": ["Örn"],
+    "owl": ["Uggla"],
+    "sparrow": ["Sparv"],
+    "penguin": ["Pingvin"],
+    "parrot": ["Papegoja"],
+    "rhinoceros": ["Noshörning"],
+    "crocodile": ["Krokodil"],
+    "snake": ["Orm"],
+    "lizard": ["Ödla"],
+    "frog": ["Groda", "Tadpole", "Grodyngel"],
+    "toad": ["Padda"],
+    "turtle": ["Sköldpadda"],
+    "salmon": ["Lax"],
+    "atlantic salmon": ["Lax"],
+    "octopus": ["Bläckfisk"],
+    "crab": ["Krabba"],
+    "shrimp": ["Räka"],
+    "jellyfish": ["Manet"],
+    "ant": ["Myra"],
+    "bee": ["Bi"],
+    "bumblebee": ["Humla"],
+    "wasp": ["Geting"],
+    "spider": ["Spindel"],
+    "mosquito": ["Mygga"],
+    "fly": ["Fluga"],
+    "tick": ["Fästing"],
+    "german shepherd": ["Schäfer"],
+    "camel": ["Kamel"],
+    "bat": ["Fladdermus"],
+    "falcon": ["Falk"],
+    "hawk": ["Hök"],
+    "woodpecker": ["Hackspett"],
+    "swallow": ["Svala"],
+    "turkey": ["Kalkon"],
+    "heron": ["Häger"],
+    "pelican": ["Pelikan"],
+    "vulture": ["Gam"],
+    "seahorse": ["Sjöhäst"],
+    "starfish": ["Sjöstjärna"],
+    "grasshopper": ["Gräshoppa"],
+    "cricket": ["Syrsa"],
+    "beetle": ["Skalbagge"],
+    "dragonfly": ["Trollslända"],
+    "moth": ["Nattfjäril"],
+    "cockroach": ["Kackerlacka"],
+    "flea": ["Loppa"],
+    "louse": ["Lus"],
+    "least weasel": ["Småvessla"],
+    "anteater": ["Myrslok"],
+    "armadillo": ["Bälta"],
+    "eel": ["Ål"],
+    "european eel": ["Ål"],
+    "trout": ["Forell"],
+    "atlantic herring": ["Strömming"],
+    "oyster": ["Ostron"],
+    "crayfish": ["Kräfta"],
+    "clownfish": ["Clownfisk"],
+    "cockatoo": ["Kakadua"],
+    "wagtail": ["Ärla"],
+    "bird": ["Fågel"],
+    "dinosaur": ["Dinosaurie"],
+    "primate": ["Primat"],
+    "common wombat": ["Vombat"],
+    "vole": ["Sork"],
+    "newt": ["Vattenödla", "Vattensalamander"],
+    "scorpion": ["Skorpion"],
+    "centipede": ["Tusenfoting"],
+    "millipede": ["Tusenfoting"],
+    "common slow worm": ["Kopparorm"],
+    "european flounder": ["Flundra"],
+    "shrew": ["Näbbmus"],
+    "wood mouse": ["Skogsmus"]
   },
   "not": [
     "don hugo",

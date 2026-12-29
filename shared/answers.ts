@@ -27,8 +27,8 @@ const ID = 61
 /** Ids share the index; no typed answer can contain this character. */
 const idKey = (id: string) => `#${id}`
 
-/** Players at least this well known can be played by surname alone. */
-const SURNAME_FAME = 18
+/** People at least this well known can be played by surname alone. The artists list has bands in it, so theirs are written by hand. */
+const SURNAME_FAME: Partial<Record<Category, number>> = { footballers: 18, actors: 30 }
 /** Where a leading "The" can be left out. */
 const WITH_ARTICLE: ReadonlySet<Category> = new Set<Category>(['movies', 'artists', 'games', 'brands'])
 const PARTICLES = new Set(['van', 'von', 'de', 'der', 'den', 'del', 'della', 'di', 'da', 'dos', 'das', 'do', 'la', 'le', 'el', 'al', 'ter', 'ten', 'mac', 'mc', 'ben', 'bin', 'st', 'saint'])
@@ -36,7 +36,8 @@ const SUFFIXES = new Set(['jr', 'junior', 'filho', 'neto', 'sr', 'senior', 'ii',
 
 export function surnameOf(name: string): string | null {
   const words = name.split(' ')
-  if (words.length < 2) return null
+  // "Meghan, Duchess of Sussex", "50 Cent" and "Cardi B" have no surname to go by.
+  if (words.length < 2 || /,|^\d| .$/.test(name)) return null
   if (SUFFIXES.has(fold(words.at(-1)!).replace(/\W/g, ''))) return null
   let start = words.length - 1
   while (start > 1 && PARTICLES.has(fold(words[start - 1]))) start--
@@ -129,7 +130,7 @@ export class AnswerBook {
 
   private indexUpTo(from: number, to: number) {
     const byLetter = this.byLetter as Map<string, number[]>
-    const surnames = this.category === 'footballers'
+    const surnames = SURNAME_FAME[this.category] ?? Infinity
     const articles = WITH_ARTICLE.has(this.category)
     for (let i = from; i < to; i++) {
       const e = this.entry(i)
@@ -138,7 +139,7 @@ export class AnswerBook {
       if (articles && /^the ./i.test(name)) this.add(name.slice(4), i, NO_ARTICLE)
       this.put(idKey(id), i * SLOTS + ID, i)
       if (aliases) aliases.forEach((a, n) => this.add(a, i, n + 1))
-      if (surnames && fame >= SURNAME_FAME) {
+      if (fame >= surnames) {
         const surname = surnameOf(name)
         if (surname) this.add(surname, i, SURNAME)
       }

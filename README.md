@@ -55,6 +55,7 @@ Settings are optional and listed in [.env.example](.env.example). The useful one
 
 - Capitals, accents, spaces and punctuation don't matter: `ngolo kante` becomes N'Golo Kanté. Digits don't count as letters, so CR7 ends on R.
 - One wrong letter in an answer of seven letters or more is forgiven when it is clear what was meant: `Critiano Ronaldo` counts. Shorter answers only get that for well-known names.
+- A surname is enough for well-known footballers and actors: `Clooney` is George Clooney.
 - One person is one answer. After Zlatan, Ibrahimović is taken. A title is also one answer in every language, and Home Alone blocks its numbered sequels. Video games work the same way.
 - The first letter is drawn from those with plenty of well-known answers.
 - Giving up or running out of time knocks you out, and the next player gets the same letter. The last one standing wins, but has to back it up by answering that letter too. If nobody can, nobody is out.
@@ -142,7 +143,7 @@ About 530,000 answers, built by `npm run data` into `data/packs/`:
 
 Downloads are cached in `.cache/`. Add `-- --fresh` for new data, or name a category to rebuild only that one: `npm run data -- actors`. QLever allows a limited amount of query time per hour. The builder waits out short pauses. If it has to give up, run the same command again later and it continues where it stopped.
 
-To add a nickname, rename an answer or leave one out, edit the files in `data/curated/` and rebuild. `tests/obvious.ts` lists the answers people think of first, and the tests fail if a new category misses one. Names that are listed in a category but famous for something else are in [shared/misfits.ts](shared/misfits.ts). They still count, but the computer and the "could have said" suggestions skip them.
+To add a nickname, rename an answer or leave one out, edit the files in `data/curated/` and rebuild. `extra.json` there holds nicknames and entries that Wikidata files under something odd. It needs no download: run `node scripts/touch-up.ts`, then `npm run build`. `tests/obvious.ts` lists the answers people think of first, and the tests fail if a new category misses one. Names that are listed in a category but famous for something else are in [shared/misfits.ts](shared/misfits.ts). They still count, but the computer and the "could have said" suggestions skip them.
 
 Pictures are not stored. The server looks up an address the first time an answer is played and remembers it, trying Wikimedia Commons, TMDB, TVmaze, Deezer and Wikipedia depending on the category. If there is no picture, the game draws a card.
 

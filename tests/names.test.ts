@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { test } from 'node:test'
+import { describe, test } from 'node:test'
+import { touchUp } from '../scripts/touch-up.ts'
+import { surnameOf } from '../shared/answers.ts'
 import { oneScript } from '../shared/normalize.ts'
-import type { Category, PackEntry } from '../shared/pack.ts'
+import { CATEGORIES, type Category, type PackEntry } from '../shared/pack.ts'
 import { realBook } from './helpers.ts'
 
 const names = (c: Category) => (JSON.parse(readFileSync(`data/packs/${c}.json`, 'utf8')) as { entries: PackEntry[] }).entries.map((e) => e[1])
@@ -43,4 +45,36 @@ test('a Greek or Russian letter in a Latin name becomes the one it looks like', 
 test('well-known names are not refused', () => {
   const known = { footballers: ['Arda Güler'], actors: ['Miley Cyrus'], brands: ['Stadium', 'Gina Tricot', 'Zoégas', 'Garmin', 'Midjourney'], cities: ['Saigon', 'Faro', 'Billund'], animals: ['Ray', 'Stick insect', 'Labradoodle'], games: ['Webkinz'] } as const
   for (const [category, names] of Object.entries(known)) for (const name of names) assert.ok(realBook(category as Category).lookup(name).length, `${name} in ${category}`)
+})
+
+describe('what people really type', () => {
+  const means = (category: Category, typed: Record<string, string>) => {
+    const book = realBook(category)
+    for (const [text, name] of Object.entries(typed)) assert.equal(book.lookup(text)[0]?.answer.name, name, text)
+  }
+
+  test('well-known actors by surname', () => {
+    means('actors', { Clooney: 'George Clooney', 'De Niro': 'Robert De Niro', Skarsgård: 'Stellan Skarsgård' })
+    assert.equal(surnameOf('50 Cent'), null)
+    assert.equal(surnameOf('Cardi B'), null)
+    assert.equal(surnameOf('Meghan, Duchess of Sussex'), null)
+  })
+
+  test('short names from extra.json', () => {
+    means('artists', { Springsteen: 'Bruce Springsteen', Bieber: 'Justin Bieber' })
+    means('games', { 'Vice City': 'Grand Theft Auto: Vice City', 'Pokemon Pearl': 'Pokémon Diamond and Pearl' })
+    means('movies', { 'Goblet of Fire': 'Harry Potter and the Goblet of Fire', 'Tom och Jerry': 'Tom and Jerry' })
+    means('footballers', { Matthäus: 'Lothar Matthäus' })
+  })
+
+  test('everyday animals in Swedish', () => {
+    means('animals', { Räv: 'Red Fox', Groda: 'Frog', Bläckfisk: 'Octopus', Humla: 'Bumblebee' })
+  })
+})
+
+test('every pack contains what extra.json adds', () => {
+  for (const category of CATEGORIES) {
+    const { entries } = JSON.parse(readFileSync(`data/packs/${category}.json`, 'utf8')) as { entries: PackEntry[] }
+    assert.deepEqual(touchUp(category, structuredClone(entries)), entries, `${category}: run "node scripts/touch-up.ts"`)
+  }
 })
