@@ -51,8 +51,9 @@ export function Wall({ view, poster = false }: { view: Played; poster?: boolean 
   // A finished chain fills the screen, however short it is.
   useFitting(list, () => {
     if (!poster || !list.current) return
-    const phone = innerWidth < 700
-    const next = wallHeights(chain.map((e) => e.text), Math.min(innerHeight * 0.74, chain.length * (phone ? 130 : 210)), phone ? 46 : 52)
+    // Up to 860 pixels, words go from edge to edge. On anything bigger they do not have to.
+    const [most, least] = innerWidth < 700 ? [130, 46] : innerWidth <= 860 ? [180, 52] : [92, 50]
+    const next = wallHeights(chain.map((e) => e.text), Math.min(innerHeight * 0.74, chain.length * most), least)
     if (!heights || next.length !== heights.length || next.some((h, i) => Math.abs(h - heights[i]) > 0.5)) setHeights(next)
   }, [chain.length, poster])
 

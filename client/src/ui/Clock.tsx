@@ -42,7 +42,7 @@ function useFrames({ left, total, paused }: Clock, at: number, audible: boolean,
 
 const toneOf = (seconds: number) => (seconds > 5 ? 'go' : seconds > 3 ? 'hurry' : 'last')
 
-/** The time left as colour running down the screen, with the seconds riding on its edge. */
+/** The time left as colour running down the screen, and as a number that stays where it is. */
 export function Drain({ clock, at }: { clock: Clock; at: number }) {
   const sheet = useRef<HTMLDivElement>(null)
   const number = useRef<HTMLElement>(null)
@@ -55,10 +55,6 @@ export function Drain({ clock, at }: { clock: Clock; at: number }) {
       el.textContent = text
       el.dataset.tone = toneOf(seconds)
     }
-    const lane = el.parentElement!
-    const edge = sheet.current!.clientHeight * (1 - part) - lane.offsetTop
-    const y = Math.max(0, Math.min(lane.clientHeight - el.offsetHeight, edge - el.offsetHeight))
-    el.style.translate = `0 ${y.toFixed(1)}px`
   })
   return (
     <>

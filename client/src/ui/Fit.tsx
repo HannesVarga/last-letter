@@ -30,6 +30,9 @@ export function applyFit(el: HTMLElement, { size, stretch }: Fitted) {
   el.style.fontStretch = `${stretch.toFixed(1)}%`
 }
 
+/** How far the styles let letters stretch here: calmer on a big screen than on a phone. */
+export const widestIn = (el: Element): number | undefined => Number(getComputedStyle(el).getPropertyValue('--widest')) || undefined
+
 interface Props {
   /** What to measure. */
   text: string
@@ -37,7 +40,7 @@ interface Props {
   children?: ReactNode
   /** How much of the width it may take. */
   fill?: number
-  /** How far the letters may be stretched, in percent. */
+  /** How far the letters may be stretched, in percent. The styles can say so too, with --widest. */
   widest?: number
   className?: string
   style?: CSSProperties
@@ -49,7 +52,7 @@ export function Fit({ text, children, fill = 1, widest, className = '', style }:
   const word = useRef<HTMLSpanElement>(null)
   useFitting(box, () => {
     const { clientWidth, clientHeight } = box.current!
-    if (clientWidth && clientHeight) applyFit(word.current!, fitWord(text, clientWidth * fill, clientHeight, widest))
+    if (clientWidth && clientHeight) applyFit(word.current!, fitWord(text, clientWidth * fill, clientHeight, widest ?? widestIn(box.current!)))
   }, [text, fill, widest])
   return <span ref={box} className={`fit ${className}`} style={style}><span ref={word} className="big">{children ?? text}</span></span>
 }

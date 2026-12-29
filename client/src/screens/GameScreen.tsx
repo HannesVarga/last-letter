@@ -245,6 +245,8 @@ export function GameScreen({ session, lost = false, away = [] }: { session: Sess
         </div>
         <Reactions session={session} />
       </section>
+      {/* On a big screen, the players are next to the game instead of up in the header. */}
+      <Players session={session} away={away} />
 
       {view.phase === 'spin' && view.spin && !lost && <SpinPopup session={session} />}
       {view.phase === 'choose' && mine && <ChoosePopup session={session} />}

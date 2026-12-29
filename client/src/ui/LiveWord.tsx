@@ -1,7 +1,7 @@
 import { useRef, useState, type RefObject } from 'react'
 import { CAP, fitWord, linksOf } from '../lib/fit.ts'
 import { firstLetter, fold, isLatin } from '../../../shared/normalize.ts'
-import { Marked, useFitting } from './Fit.tsx'
+import { Marked, useFitting, widestIn } from './Fit.tsx'
 
 const lastLetter = (text: string) => fold(text).match(/[a-z](?=[^a-z]*$)/)?.[0].toUpperCase() ?? null
 
@@ -36,9 +36,9 @@ export function LiveWord({ input, value, onChange, letter, atEnd, ghost, disable
   useFitting(box, () => {
     const { clientWidth, clientHeight } = box.current!
     if (!clientWidth || !clientHeight) return
-    const cap = Math.min(clientHeight * 0.8, Math.max(clientWidth * 0.36, 60))
+    const cap = Math.min(clientHeight * 0.8, Math.max(clientWidth * 0.36, 60), 140)
     // Room for the caret.
-    const fitted = fitWord(shown, clientWidth - cap * 0.18, cap)
+    const fitted = fitWord(shown, clientWidth - cap * 0.18, cap, widestIn(box.current!))
     const lead = before ? fitWord(before, 1e6, fitted.size * CAP, fitted.stretch).width : 0
     for (const el of [word.current!, input.current!]) {
       el.style.fontSize = `${fitted.size.toFixed(2)}px`
