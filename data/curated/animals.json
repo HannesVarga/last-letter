@@ -74,7 +74,12 @@
     "Sparrow",
     "Fox",
     "Raven",
-    "Panther"
+    "Panther",
+    "Labradoodle",
+    "Cockapoo",
+    "Goldendoodle",
+    "Zebu",
+    "Batomorphi"
   ],
   "names": {
     "pigeons and doves": "Pigeon",
@@ -87,7 +92,8 @@
     "old world sparrow": "Sparrow",
     "horse and deer flies": "Horsefly",
     "sea snakes": "Sea Snake",
-    "wasps": "Wasp"
+    "wasps": "Wasp",
+    "batomorphi": "Ray"
   },
   "add": {
     "dog": [
@@ -164,6 +170,18 @@
     ],
     "mongolian gerbil": [
       "Gerbil"
+    ],
+    "newfoundland dog": [
+      "Newfoundland"
+    ],
+    "horned owl": [
+      "Eagle Owl"
+    ],
+    "phasmatodea": [
+      "Stick Insect"
+    ],
+    "sabre-toothed cat": [
+      "Sabre-toothed Tiger"
     ]
   },
   "not": [

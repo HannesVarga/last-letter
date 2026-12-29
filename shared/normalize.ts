@@ -80,3 +80,12 @@ export function sequelInfo(title: string): SequelInfo | null {
   const base = hit && keyOf(hit[1])
   return base ? { base, explicit: !!part } : null
 }
+
+const TWINS: Record<string, string> = Object.fromEntries([...'ΑAΒBΕEΖZΗHΙIΚKΜMΝNΟOΡPΤTΥYΧXοoАAВBЕEКKМMНHОOРPСCТTХXІIЈJЅSаaеeоoрpсcуyхxіiјjѕs'.matchAll(/(.)(.)/gu)].map(([, from, to]) => [from, to]))
+
+/** Swaps stray Greek and Cyrillic letters in a Latin name for the Latin ones that look the same. */
+export function oneScript(text: string): string {
+  const strange = text.match(/[\p{Script=Greek}\p{Script=Cyrillic}]/gu)
+  if (!strange || !/\p{Script=Latin}/u.test(text) || !strange.every((c) => c in TWINS)) return text
+  return text.replace(/[\p{Script=Greek}\p{Script=Cyrillic}]/gu, (c) => TWINS[c])
+}

@@ -21,7 +21,16 @@
     "Kitzbühel": "AT",
     "Positano": "IT",
     "Kavos": "GR",
-    "Malia, Crete": "GR"
+    "Malia, Crete": "GR",
+    "Billund, Denmark": "DK",
+    "Faro, Portugal": "PT",
+    "Bodrum": "TR",
+    "Playa del Carmen": "MX",
+    "Tulum": "MX",
+    "Tulum, Quintana Roo": "MX",
+    "Ubud": "ID",
+    "Ibiza (town)": "ES",
+    "Ibiza Town": "ES"
   },
   "add": {
     "New York City": [
@@ -43,6 +52,9 @@
     ],
     "Rio de Janeiro": [
       "Rio"
+    ],
+    "Ho Chi Minh City": [
+      "Saigon"
     ]
   }
 }

@@ -9,7 +9,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { CATEGORIES, type Category, type Meta, type PackEntry } from '../shared/pack.ts'
 import { oneEditAway } from '../shared/answers.ts'
-import { firstLetter, isLatin, keyOf, sequelInfo, tidy } from '../shared/normalize.ts'
+import { firstLetter, isLatin, keyOf, oneScript, sequelInfo, tidy } from '../shared/normalize.ts'
 import { monthlyListeners, sparql } from './sources.ts'
 
 const args = process.argv.slice(2)
@@ -38,6 +38,9 @@ function group(rows: string[][]): Multi {
 const classes = (named: Record<string, string>) => Object.values(named).map((id) => `wd:${id}`).join(' ')
 const single = (rows: string[][]) => new Map(rows.map(([id, v]) => [id, v]))
 
+/** Arda Güler's name starts with a Greek letter in Wikidata, which looks the same but keeps him out. */
+const sameLetters = (rows: string[][]) => rows.map(([id, v]) => [id, v && oneScript(v)])
+
 /** Everything we read about a set of items, whatever the category. */
 async function describe(name: string, where: string, extraLangs: string[], extraMin = 0) {
   const [fame, en, mul, alt, other] = await Promise.all([
@@ -47,8 +50,8 @@ async function describe(name: string, where: string, extraLangs: string[], extra
     sparql(`${name}-alt`, `SELECT DISTINCT ?p ?l WHERE { ${where} ?p skos:altLabel ?l ${inLangs(['en', 'mul'])} }`),
     sparql(`${name}-langs`, `SELECT DISTINCT ?p ?l WHERE { ${where} FILTER(?s >= ${extraMin}) ?p rdfs:label ?l ${inLangs(extraLangs)} }`),
   ])
-  const label = new Map([...single(mul), ...single(en)])
-  return { fame: new Map(fame.map(([id, s]) => [id, Number(s)])), label, alt: group(alt), other: group(other) }
+  const label = new Map([...single(sameLetters(mul)), ...single(sameLetters(en))])
+  return { fame: new Map(fame.map(([id, s]) => [id, Number(s)])), label, alt: group(sameLetters(alt)), other: group(sameLetters(other)) }
 }
 
 /** Tidies aliases: drops junk and anything that already matches an earlier name. */
@@ -125,6 +128,8 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     return people(
       'actors',
       `{ ${jobs} ?p wdt:P106 ?o ; wikibase:sitelinks ?s FILTER(?s >= 6) } UNION { ${jobs} ?p wdt:P106 ?o ; wdt:P27 wd:Q34 ; wikibase:sitelinks ?s FILTER(?s >= 2) }`,
+      // Wikidata uses her stage name of the moment.
+      { Miley: ['Miley Cyrus'] },
     )
   },
 
@@ -219,7 +224,10 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
     const hateful = new Set(["Custer's Revenge", 'RapeLay', 'Battle Raper', 'Ethnic Cleansing', 'KZ Manager', 'Muslim Massacre', 'Super Columbine Massacre RPG!'])
     const add: Record<string, string[]> = { 'Ori and the Blind Forest': ['Ori'], 'Ark: Survival Evolved': ['Ark'], 'My Talking Tom': ['Talking Tom'] }
     const where = '?p wdt:P31/wdt:P279* ?t . VALUES ?t { wd:Q7889 wd:Q7058673 } ?p wikibase:sitelinks ?s FILTER(?s >= 4)'
-    const [d, released] = await Promise.all([
+    // Party games in a box and worlds for children, filed as something else.
+    const missing = { Quiplash: 'Quiplash', Webkinz: 'Webkinz', QuizDuel: 'QuizDuel', 'Toca Life World': 'Toca Life World', 'Toca Life: World': 'Toca Life World' } as Record<string, string>
+    const [more, d, released] = await Promise.all([
+      byTitle('games-more', { en: Object.keys(missing) }),
       describe('games', where, CORE_LANGS, 10),
       sparql('games-released', `SELECT ?p (MIN(YEAR(?d)) AS ?y) WHERE { ${where} ?p wdt:P577 ?d } GROUP BY ?p`),
     ])
@@ -235,6 +243,12 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
       const y = years.get(id)
       entries.push(entry(id, tidy(name), fame, aliasList(name, [...(add[name] ?? []), ...(d.alt.get(id) ?? []), ...(d.other.get(id) ?? [])].filter(isLatin), 10), y ? { y } : {}))
     }
+    for (const [id, [title]] of more.titleOf) {
+      const name = missing[title]
+      if (titles.has(keyOf(name))) continue
+      titles.add(keyOf(name))
+      entries.push(entry(id, name, more.d.fame.get(id)!, aliasList(name, (more.d.alt.get(id) ?? []).filter(isLatin), 10)))
+    }
     for (const e of entries) {
       const sequel = sequelInfo(e[1])
       if (sequel && (sequel.explicit || titles.has(sequel.base))) {
@@ -246,7 +260,7 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
   },
 
   async brands() {
-    const curated: { titles: string[]; names: Record<string, string>; add: Record<string, string[]>; not: string[]; keep: string[]; more: Record<string, Record<string, string>> } = JSON.parse(await readFile('data/curated/brands.json', 'utf8'))
+    const curated: { titles: string[]; names: Record<string, string>; add: Record<string, string[]>; not: string[]; keep: string[]; plain: string[]; more: Record<string, Record<string, string>> } = JSON.parse(await readFile('data/curated/brands.json', 'utf8'))
     // Universities, clubs and grand hotels are often filed as businesses too. "Building" would be too much: every chain of shops is one.
     const not = classes({ school: 'Q2385804', sportsClub: 'Q847017', sportsOrganization: 'Q4438121', sportsLeague: 'Q623109', hotel: 'Q27686', skyscraper: 'Q11303', stadium: 'Q483110', mall: 'Q11315', airport: 'Q1248784', powerStation: 'Q159719', agency: 'Q327333', researchInstitute: 'Q31855', hospital: 'Q16917', museum: 'Q33506', library: 'Q7075', theatre: 'Q24354', theatreCompany: 'Q742421', internationalOrganization: 'Q484652', learnedSociety: 'Q955824', wikimedia: 'Q14827288', wikipedia: 'Q10876391' })
     // YouTube and WhatsApp are filed as websites and services. Curated titles are those filed as nothing useful at all.
@@ -276,6 +290,12 @@ const builders: Record<Category, () => Promise<PackEntry[]>> = {
       const m = more.d
       const aliases = [m.label.get(id) ?? '', ...(m.other.get(id) ?? []), ...(m.alt.get(id) ?? [])].filter((n) => n && isLatin(n) && /\p{Lu}/u.test(n))
       entries.push(entry(id, name, m.fame.get(id)!, aliasList(name, [...(curated.add[name] ?? []), ...aliases], 14)))
+    }
+    // Sold in every Swedish shop, but without an article to go by.
+    for (const name of curated.plain) {
+      if (seen.has(keyOf(name))) throw new Error(`"${name}" no longer needs to be added by hand`)
+      seen.add(keyOf(name))
+      entries.push(entry(keyOf(name).replace(/ /g, '-'), name, 5))
     }
     for (const [id, fame] of bestFirst(d.fame)) {
       if (done.has(id)) continue
