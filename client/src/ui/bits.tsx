@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { IDLE_SHOWN_MS, type ChainEntry, type GameView, type Seat } from '../../../shared/engine.ts'
 import { firstLetter, fold, isLatin } from '../../../shared/normalize.ts'
 import { CATEGORIES, SURPRISE, type Choice } from '../../../shared/pack.ts'
@@ -25,7 +25,19 @@ export function Linked({ text, first = false, last = true, at }: { text: string;
   const a = first ? chars.findIndex(isLetter) : -1
   const upTo = (i: number) => fold(chars.slice(0, i + 1).join('')).replace(/[^a-z]/g, '').length
   const z = at !== undefined ? chars.findIndex((c, i) => isLetter(c) && upTo(i) > at) : last ? chars.findLastIndex(isLetter) : -1
-  return <>{chars.map((c, i) => (i === z ? <mark key={i} className="hit out">{c}</mark> : i === a ? <mark key={i} className="hit in">{c}</mark> : c))}</>
+  const letters = chars.map((c, i) => (i === z ? <mark key={i} className="hit out">{c}</mark> : i === a ? <mark key={i} className="hit in">{c}</mark> : c))
+  // Browsers may break a line before a marked letter, which would leave "Jed" on one line and "i" on the next.
+  const parts: ReactNode[] = []
+  for (let from = 0; from < chars.length;) {
+    const space = chars.indexOf(' ', from)
+    const to = space < 0 ? chars.length : space
+    const marked = [a, z].some((i) => i >= from && i < to)
+    // A very long word has to be able to break somewhere.
+    parts.push(marked && to - from <= 12 ? <span key={`w${from}`} className="whole">{letters.slice(from, to)}</span> : letters.slice(from, to))
+    if (space >= 0) parts.push(' ')
+    from = to + 1
+  }
+  return <>{parts}</>
 }
 
 export function CategoryPicker({ value, onChange, disabled }: { value: Choice; onChange: (c: Choice) => void; disabled?: boolean }) {

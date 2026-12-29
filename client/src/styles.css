@@ -153,6 +153,7 @@ main { width: min(1120px, 100%); margin: 0 auto; padding: 16px max(20px, env(saf
 .demo-word:nth-child(odd) { transform: rotate(-1.2deg); }
 .demo-word:nth-child(even) { transform: rotate(1.2deg) translateY(3px); }
 .hit { display: inline-block; min-width: 0.8em; text-align: center; line-height: 1.15; padding: 0 0.12em; margin: 0 0.03em; border-radius: 0.24em; color: var(--ink); font-weight: 900; }
+.whole { white-space: nowrap; }
 .hit.out { background: var(--lime); }
 .hit.in { background: var(--purple); }
 
